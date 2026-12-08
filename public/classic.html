@@ -804,6 +804,57 @@ input,select,textarea{font-family:inherit;color:var(--ink);outline:none;}
   .mobile-add-toggle, .mobile-search-bar { display:none !important; }
 }
 
+/* ── VISUAL REFRESH (desktop) ───────────────────────── */
+@media(min-width:701px){
+  body{background:radial-gradient(1200px 600px at 85% -10%,#FBE3D3 0,transparent 60%),var(--cream);}
+  .body{grid-template-columns:300px minmax(0,1fr) 270px;}
+  .col-b{background:#FFFDF9;}
+  .task-list{padding:16px 22px 28px;gap:10px;}
+  .task-list>.tc{flex-shrink:0;}
+  .sec-head{
+    display:flex;align-items:center;gap:10px;margin:14px 2px 2px;
+    font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--ink-f);
+  }
+  .sec-head:first-child{margin-top:0;}
+  .sec-head::after{content:"";flex:1;height:1px;background:var(--line);}
+  .sec-head .cnt{background:var(--cream-d);color:var(--ink-s);border-radius:99px;padding:1px 8px;letter-spacing:0;}
+  .sec-head.ov{color:var(--accent-d);} .sec-head.ov .cnt{background:var(--accent-s);color:var(--accent-d);}
+  .sec-head.td{color:var(--slate-d);} .sec-head.td .cnt{background:var(--slate-s);color:var(--slate-d);}
+  .tc{
+    padding:15px 16px 14px 18px;gap:13px;border:1px solid var(--line);border-radius:14px;
+    box-shadow:0 1px 2px rgba(43,42,40,.04);overflow:hidden;
+  }
+  .tc::before{width:5px;border-radius:0;}
+  .tc:hover{transform:translateY(-2px);box-shadow:0 8px 22px rgba(43,42,40,.09);border-color:var(--cream-dd);}
+  .tc-title{font-size:15.5px;line-height:1.35;margin-bottom:5px;letter-spacing:-.005em;}
+  .tc-notes{
+    font-size:13px;line-height:1.55;color:var(--ink-s);margin-bottom:10px;
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer;
+  }
+  .tc-notes.open{-webkit-line-clamp:unset;display:block;}
+  .tc-meta{gap:6px;}
+  .chip{font-size:11.5px;padding:3px 10px;}
+  .chk{width:22px;height:22px;border-radius:50%;border-width:2px;margin-top:1px;}
+  .chk.on{box-shadow:0 0 0 4px var(--sage-s);}
+  .tc-actions{flex-direction:row;}
+  .tc-btn{width:28px;height:28px;border-radius:8px;}
+  .filter-bar{padding:12px 22px;gap:6px;background:#FFFDF9;position:sticky;top:0;z-index:2;}
+  .fp{font-size:12px;padding:5px 12px;}
+  .stats{background:white;}
+  .stat-n{font-size:30px;}
+  .add-form{background:white;margin:14px;border:1px solid var(--line);border-radius:14px;box-shadow:0 1px 2px rgba(43,42,40,.04);}
+  .add-form-title{font-size:22px;}
+  .col-c{background:transparent;}
+  .progress-section,.next-section,.due-today-section,.overdue-section{
+    margin:14px 14px 0;padding:14px;background:white;border:1px solid var(--line);border-radius:14px;
+  }
+  .sec-title{font-size:20px;}
+  .next-text,.dt-item,.od-item{font-size:13px;}
+  .ring-wrap{width:110px;height:110px;} .ring-wrap svg{width:110px;height:110px;}
+  .ring-pct{font-size:26px;}
+  .col-c{overflow-y:auto;padding-bottom:14px;}
+}
+
 </style>
 </head>
 <body>
@@ -1308,8 +1359,14 @@ function renderList(){
     return;
   }
 
-  pane.innerHTML=list.map((t,i)=>
-    `<div class="tc cat-${normCat(t.category)}${t.done?' done':''}" style="animation-delay:${Math.min(i,12)*.022}s" data-id="${t.id}">
+  const grp=t=>t.done?['dn','Done']:isOv(t)?['ov','Overdue']:isTd(t)?['td','Today']:t.due?['up','Upcoming']:['nd','No date'];
+  const counts={};list.forEach(t=>{const k=grp(t)[0];counts[k]=(counts[k]||0)+1;});
+  let lastG=null;
+  pane.innerHTML=list.map((t,i)=>{
+    const [gk,gl]=grp(t);
+    const head=(tSort==='due'&&gk!==lastG)?`<div class="sec-head ${gk}">${gl}<span class="cnt">${counts[gk]}</span></div>`:'';
+    lastG=gk;
+    return head+`<div class="tc cat-${normCat(t.category)}${t.done?' done':''}" style="animation-delay:${Math.min(i,12)*.022}s" data-id="${t.id}">
       <div class="chk${t.done?' on':''}" data-action="toggle">${t.done?SVG.check:''}</div>
       <div class="tc-body">
         <div class="tc-title">${esc(t.title)}</div>
@@ -1320,9 +1377,11 @@ function renderList(){
         <button class="tc-btn edit" data-action="edit" title="Edit">${SVG.pencil}</button>
         <button class="tc-btn del" data-action="delete" title="Delete">${SVG.trash}</button>
       </div>
-    </div>`
-  ).join('');
+    </div>`;
+  }).join('');
 }
+
+$('task-list').addEventListener('click',e=>{const n=e.target.closest('.tc-notes');if(n)n.classList.toggle('open');});
 
 function renderStats(){
   const pend=tasks.filter(t=>!t.done);

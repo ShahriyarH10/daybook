@@ -108,6 +108,35 @@ button,input,select,textarea{font:inherit;color:inherit}
 #toast.show{opacity:1;transform:translate(-50%,0)}
 .hint{position:fixed;z-index:4;left:50%;bottom:24px;transform:translateX(-50%);font-size:12px;color:var(--ink-f);animation:rise 1s 1.2s both;pointer-events:none}
 
+
+/* ── visual refresh ── */
+.lbl-task{display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:500;color:var(--ink);padding:5px 11px 5px 9px;border-radius:99px;background:rgba(14,12,20,.78);border:1px solid color-mix(in srgb,var(--c) 45%,transparent);backdrop-filter:blur(8px);max-width:190px;box-shadow:0 4px 16px rgba(0,0,0,.35)}
+.lbl-task::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--c);box-shadow:0 0 8px var(--c);flex-shrink:0}
+.lbl-task span{overflow:hidden;text-overflow:ellipsis}
+.lbl-task.late{color:#ffb4b4}
+.lbl.faded{pointer-events:none}
+.lbl-hub{font-size:16px;padding:6px 14px;background:color-mix(in srgb,var(--c) 14%,rgba(10,9,14,.7));box-shadow:0 0 22px color-mix(in srgb,var(--c) 30%,transparent)}
+.lbl-hub small{background:rgba(255,255,255,.12);padding:1px 7px;border-radius:99px;color:var(--ink)}
+.panel{padding:24px 22px;border-radius:20px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.panel::-webkit-scrollbar{width:6px}.panel::-webkit-scrollbar-thumb{background:rgba(255,255,255,.15);border-radius:9px}
+.panel h2{font-size:26px;line-height:1.2;margin:12px 0 16px;letter-spacing:-.01em}
+.panel p{font-size:15px;line-height:1.7;color:var(--ink);background:rgba(255,255,255,.04);border-left:3px solid var(--accent);padding:12px 14px;border-radius:0 10px 10px 0;margin-bottom:18px;max-height:42vh;overflow:auto}
+.chip{padding:4px 11px;letter-spacing:.02em;background:color-mix(in srgb,currentColor 14%,transparent);border-color:color-mix(in srgb,currentColor 35%,transparent)}
+.panel .sh{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-f);margin:14px 0 8px;display:flex;align-items:center;gap:8px}
+.panel .sh::after{content:"";flex:1;height:1px;background:var(--line)}
+.panel ul{gap:7px}
+.panel li{padding:10px 12px;font-size:13.5px;border-radius:12px;align-items:center;border:1px solid transparent}
+.panel li:hover{border-color:var(--line)}
+.panel li>span:first-child{display:flex;align-items:center;gap:9px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.panel li>span:first-child::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--dc,var(--ink-f));flex-shrink:0}
+.panel li>span:last-child{font-size:11.5px;color:var(--ink-f);white-space:nowrap}
+.panel .acts{margin-top:6px}
+.wc{font-size:11.5px;color:var(--ink-f);margin:-8px 0 14px}.panel .acts+.wc{margin:12px 0 0}
+.panel .acts .btn{padding:10px 16px}
+.stat{border-radius:16px}.stat .n{font-size:30px}
+.legend{border-radius:16px;padding:14px 16px;line-height:1.5}
+@media (max-width:760px){.panel{border-radius:20px 20px 0 0}.panel h2{font-size:22px}}
+
 @media (max-width:760px){
   .top{padding:12px 14px;gap:8px;flex-wrap:wrap}
   .date,.legend,.hint{display:none}
@@ -141,7 +170,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 
 <div class="hud legend glass">
   <div><b>Size</b> = priority · <b>Glow</b> = pending · <b style="color:var(--rose)">Red pulse</b> = overdue</div>
-  <div class="row"><button id="b-home">Recenter</button><button id="b-spin">Pause orbit</button><a href="/classic.html" style="color:var(--ink-s)">Classic view</a></div>
+  <div class="row"><button id="b-home">Recenter</button><button id="b-spin">Pause orbit</button><button id="b-lbl">Labels: auto</button><a href="/classic.html" style="color:var(--ink-s)">Classic view</a></div>
 </div>
 <div class="hint">Drag to orbit · scroll to zoom · click any node</div>
 
@@ -330,9 +359,9 @@ function sync() {
       const cls = 'lbl-task' + (it.done ? ' done' : '') + (!isJ && isOv(it) ? ' late' : '');
       if (n && n.data.cat !== (isJ ? 'journal' : cat)) { kill(n); n = null; }   // moved category → respawn with flourish
       if (!n) {
-        n = makeNode({ id, kind: 'task', color, radius: r, label: esc(title), labelClass: cls, data: { cat: isJ ? 'journal' : cat } });
+        n = makeNode({ id, kind: 'task', color, radius: r, label: '<span>' + esc(title) + '</span>', labelClass: cls, data: { cat: isJ ? 'journal' : cat } });
         n.group.position.copy(h.target); makeLink(h, n, color);
-      } else { n.el.className = 'lbl ' + cls; n.el.innerHTML = esc(title); }
+      } else { n.el.className = 'lbl ' + cls; n.el.innerHTML = '<span>' + esc(title) + '</span>'; }
       n.data.item = it; n.data.isJ = isJ; n.radius = r;
       n.mesh.scale.setScalar(r / n.mesh.geometry.parameters.radius);
       n.target.copy(pos);
@@ -383,6 +412,7 @@ const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 
 /* ═════════ interaction ═════════ */
 const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
+let labelMode = 'auto';
 let hovered = null, selected = null, downAt = null;
 renderer.domElement.addEventListener('pointermove', e => {
   mouse.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
@@ -421,14 +451,20 @@ function showPanel(n) {
       h = `<span class="chip" style="color:${JCOLOR}">Journal</span><h2>Entries</h2><ul>${journal.map(j => `<li data-go="j:${j.id}"><span>${esc((j.content || '(empty)').slice(0, 40))}</span><span>${fmt(j.date)}</span></li>`).join('') || '<li>No entries yet</li>'}</ul>
         <div class="acts"><button class="btn btn-accent" data-act="journal">Write today</button></div>`;
     } else {
-      const l = tasks.filter(t => normCat(t.category) === c);
-      h = `<span class="chip" style="color:${CATS[c].color}">${CATS[c].label}</span><h2>${l.filter(t => !t.done).length} open of ${l.length}</h2>
-        <ul>${l.map(t => `<li data-go="t:${t.id}" class="${t.done ? 'done' : ''}"><span>${esc(t.title)}</span><span style="color:${isOv(t) ? 'var(--rose)' : 'var(--ink-f)'}">${fmt(t.due)}</span></li>`).join('') || '<li>Nothing here yet</li>'}</ul>
+      const l = tasks.filter(t => normCat(t.category) === c), col = CATS[c].color;
+      const row = t => `<li data-go="t:${t.id}" class="${t.done ? 'done' : ''}" style="--dc:${isOv(t) ? 'var(--rose)' : col}"><span>${esc(t.title)}</span><span style="color:${isOv(t) ? 'var(--rose)' : ''}">${fmt(t.due)}</span></li>`;
+      const open = l.filter(t => !t.done), dn = l.filter(t => t.done);
+      h = `<span class="chip" style="color:${col}">${CATS[c].label}</span><h2>${open.length} open of ${l.length}</h2>
+        ${open.length ? `<div class="sh">Open</div><ul>${open.map(row).join('')}</ul>` : ''}
+        ${dn.length ? `<div class="sh">Done</div><ul>${dn.map(row).join('')}</ul>` : ''}
+        ${l.length ? '' : '<ul><li>Nothing here yet</li></ul>'}
         <div class="acts"><button class="btn btn-accent" data-act="add" data-cat="${c}">＋ Add to ${CATS[c].label}</button></div>`;
     }
   } else if (n.data.isJ) {
     const j = n.data.item;
-    h = `<span class="chip" style="color:${JCOLOR}">Journal · ${fmt(j.date)}</span><h2>${new Date(j.date.slice(0,10) + 'T00:00:00').toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</h2><p>${esc(j.content) || '<i>Empty</i>'}</p>`;
+    h = `<span class="chip" style="color:${JCOLOR}">Journal · ${fmt(j.date)}</span><h2>${new Date(j.date.slice(0,10) + 'T00:00:00').toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</h2><p>${esc(j.content) || '<i>Empty</i>'}</p>
+      <div class="wc">${wc(j.content)} words</div>
+      <div class="acts"><button class="btn btn-accent" data-act="jedit">✎ Edit</button><button class="btn btn-ghost" data-act="jprev" title="Older entry">← Older</button><button class="btn btn-ghost" data-act="jnext" title="Newer entry">Newer →</button><button class="btn btn-ghost" data-act="jcopy">Copy</button><button class="btn btn-danger" data-act="jdel">Delete</button></div>`;
   } else {
     const t = n.data.item, c = normCat(t.category), p = normPri(t.priority);
     h = `<div class="meta"><span class="chip" style="color:${CATS[c].color}">${CATS[c].label}</span><span class="chip" style="color:${p === 'high' ? 'var(--rose)' : p === 'low' ? 'var(--sage)' : 'var(--gold)'}">${p[0].toUpperCase() + p.slice(1)}</span>
@@ -446,6 +482,18 @@ function showPanel(n) {
 function act(a, n, cat) {
   if (a === 'add') return openModal(null, cat);
   if (a === 'journal') return openJournal();
+  if (n.data.isJ) {
+    const j = n.data.item, i = journal.findIndex(x => x.id === j.id);
+    if (a === 'jedit') return openJournal(j);
+    if (a === 'jprev') return journal[i + 1] ? select('j:' + journal[i + 1].id) : toast('No older entries');
+    if (a === 'jnext') return journal[i - 1] ? select('j:' + journal[i - 1].id) : toast('No newer entries');
+    if (a === 'jcopy') { navigator.clipboard?.writeText(j.content || ''); return toast('Copied'); }
+    if (a === 'jdel') {
+      if (!confirm('Delete this journal entry?')) return;
+      journal = journal.filter(x => x.id !== j.id); saveLS(); req(`${JAPI}/${j.id}`, 'DELETE');
+      closePanel(); sync(); return toast('Entry deleted');
+    }
+  }
   const t = n.data.item;
   if (a === 'toggle') {
     t.done = !t.done; saveLS(); req(`${API}/${t.id}`, 'PATCH', { done: t.done });
@@ -483,20 +531,33 @@ $('m-title').onkeydown = e => { if (e.key === 'Enter') $('m-save').click(); };
 $('b-add').onclick = () => openModal(null, selected?.data?.cat && CATS[selected.data.cat] ? selected.data.cat : null);
 
 /* ── journal ── */
-function openJournal() {
-  const day = todayISO();
-  let j = journal.find(x => (x.date || '').slice(0, 10) === day);
+const wc = t => ((t || '').trim().match(/\S+/g) || []).length;
+function openJournal(entry) {
+  const day = entry ? entry.date.slice(0, 10) : todayISO();
+  let j = entry || journal.find(x => (x.date || '').slice(0, 10) === day);
   const hub = nodes.get(JHUB); selected = hub; flyTo(hub.target, 220); controls.autoRotate = false;
-  $('p-body').innerHTML = `<span class="chip" style="color:${JCOLOR}">Journal · today</span><h2>${new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</h2>
-    <textarea id="j-txt" placeholder="How did today go?">${esc(j?.content || '')}</textarea><div class="acts"><button class="btn btn-accent" id="j-save">Save entry</button></div>`;
-  $('panel').classList.add('open'); $('j-txt').focus();
-  $('j-save').onclick = () => {
-    const content = $('j-txt').value;
-    if (j) j.content = content; else { j = { id: uid('j'), date: day, content }; journal.unshift(j); }
-    req(JAPI, 'POST', { id: j.id, date: day, content }); saveLS(); sync();
+  const isToday = day === todayISO();
+  $('p-body').innerHTML = `<span class="chip" style="color:${JCOLOR}">Journal · ${isToday ? 'today' : fmt(day)}</span><h2>${new Date(day + 'T00:00:00').toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</h2>
+    <textarea id="j-txt" placeholder="How did today go?">${esc(j?.content || '')}</textarea>
+    <div class="wc" id="j-wc">${wc(j?.content)} words</div>
+    <div class="acts"><button class="btn btn-accent" id="j-save">Save entry</button><button class="btn btn-ghost" id="j-cancel">${j ? 'Cancel' : 'Close'}</button>${j ? '<button class="btn btn-danger" id="j-del">Delete</button>' : ''}${isToday ? '' : '<button class="btn btn-ghost" id="j-today">Today</button>'}</div>
+    <div class="wc">Ctrl/⌘ + Enter to save</div>`;
+  $('panel').classList.add('open');
+  const txt = $('j-txt'); txt.focus(); txt.setSelectionRange(txt.value.length, txt.value.length);
+  txt.oninput = () => $('j-wc').textContent = wc(txt.value) + ' words';
+  const save = () => {
+    const content = txt.value;
+    if (j) { j.content = content; req(`${JAPI}/${j.id}`, 'PATCH', { content }); }
+    else { j = { id: uid('j'), date: day, content }; journal.unshift(j); req(JAPI, 'POST', { id: j.id, date: day, content }); }
+    saveLS(); sync();
     burst(hub.group.position, new THREE.Color(JCOLOR), 70); toast('Journal saved');
     setTimeout(() => select('j:' + j.id), 400);
   };
+  $('j-save').onclick = save;
+  txt.onkeydown = e => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); save(); } };
+  $('j-cancel').onclick = () => j ? select('j:' + j.id) : closePanel();
+  if ($('j-del')) $('j-del').onclick = () => act('jdel', nodes.get('j:' + j.id));
+  if ($('j-today')) $('j-today').onclick = () => openJournal();
 }
 $('b-journal').onclick = openJournal;
 
@@ -524,10 +585,13 @@ let toastT; function toast(m) { const t = $('toast'); t.textContent = m; t.class
 $('date').textContent = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
 $('b-home').onclick = () => { closePanel(); flyTo(new THREE.Vector3(), 620); };
 $('b-spin').onclick = () => { controls.autoRotate = !controls.autoRotate; $('b-spin').textContent = controls.autoRotate ? 'Pause orbit' : 'Resume orbit'; };
+const LM = ['auto', 'all', 'off'];
+$('b-lbl').onclick = () => { labelMode = LM[(LM.indexOf(labelMode) + 1) % 3]; $('b-lbl').textContent = 'Labels: ' + labelMode; };
 addEventListener('keydown', e => {
   if (e.target.matches('input,textarea,select')) { if (e.key === 'Escape') { closeModal(); e.target.blur(); } return; }
   if (e.key === 'n') { e.preventDefault(); openModal(); }
   if (e.key === 'j') { e.preventDefault(); openJournal(); }
+  if (e.key === 'l') $('b-lbl').click();
   if (e.key === '/') { e.preventDefault(); $('q').focus(); }
   if (e.key === 'Escape') { closePanel(); closeModal(); }
 });
@@ -573,7 +637,15 @@ function tick() {
     else if (n.kind === 'task') { n.mesh.material.emissive.copy(n.mesh.material.color); n.halo.material.color.copy(n.color); }
     const vis = n.match === false ? 0.12 : 1;
     n.mesh.material.opacity += (vis - n.mesh.material.opacity) * 0.15;
-    n.lbl.element.style.opacity = n.mesh.material.opacity;
+    let lv = n.mesh.material.opacity;
+    if (n.kind === 'task' && labelMode === 'auto') {
+      const dist = camera.position.distanceTo(n.group.position);
+      const focus = n === hovered || n === selected || (selected && selected.kind === 'hub' && n.data.cat === selected.data.cat);
+      const near = Math.min(1, Math.max(0, (330 - dist) / 130));
+      lv *= focus ? 1 : near;
+    } else if (n.kind === 'task' && labelMode === 'off') lv = (n === hovered || n === selected) ? lv : 0;
+    n.lbl.element.style.opacity = lv;
+    n.lbl.element.classList.toggle('faded', lv < 0.15);
   }
 
   // dying nodes: implode + spin away
