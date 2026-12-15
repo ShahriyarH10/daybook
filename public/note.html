@@ -4,6 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Note · Daybook</title>
+<script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js"></script>
 <link rel="icon" href="/favicon.ico">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -56,6 +58,56 @@ footer{display:flex;gap:16px;padding:8px 24px;font-variant-numeric:tabular-nums;
 .toast{position:fixed;bottom:48px;left:50%;transform:translate(-50%,4px);background:var(--panel);border:1px solid var(--line);padding:8px 16px;border-radius:10px;font-size:13px;opacity:0;transition:opacity .2s var(--ease),transform .2s var(--ease);pointer-events:none}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 @media (max-width:600px){header{padding:12px 16px;gap:8px}.path input{width:10ch}textarea#pad{padding:20px 16px}.status{display:none}}
+
+/* ── modes ── */
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;padding:2px;gap:2px}
+.seg button{background:none;border:0;border-radius:8px;padding:4px 10px;font-size:13px;color:var(--ink-f);cursor:pointer;transition:background-color .15s var(--ease),color .15s var(--ease)}
+.seg button:hover{color:var(--ink)}
+.seg button[aria-pressed=true]{background:rgba(255,255,255,.08);color:var(--ink)}
+main{position:relative}
+#preview{flex:1;overflow:auto;padding:32px max(24px,calc(50% - 380px));line-height:1.7;font-size:16px;display:none}
+main.split #preview,main.preview #preview{display:block}
+main.preview #pad{display:none}
+main.split #pad,main.split #preview{flex:1 1 50%;padding:32px 32px}
+main.split #preview{border-left:1px solid var(--line)}
+#preview>*:first-child{margin-top:0}
+#preview h1,#preview h2,#preview h3{font-family:Fraunces,serif;font-weight:600;line-height:1.25;margin:1.4em 0 .5em}
+#preview h1{font-size:28px}#preview h2{font-size:22px}#preview h3{font-size:18px}
+#preview p,#preview ul,#preview ol,#preview pre,#preview blockquote,#preview table{margin:0 0 1em}
+#preview ul,#preview ol{padding-left:1.4em}
+#preview li:has(>input[type=checkbox]){list-style:none;margin-left:-1.4em}
+#preview input[type=checkbox]{accent-color:var(--accent);margin-right:8px;cursor:pointer;vertical-align:-1px}
+#preview a{color:var(--accent);text-underline-offset:3px}
+#preview code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.88em;background:rgba(255,255,255,.06);padding:2px 4px;border-radius:4px}
+#preview pre{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 16px;overflow:auto}
+#preview pre code{background:none;padding:0}
+#preview blockquote{border-left:2px solid var(--line);padding-left:16px;color:var(--ink-s)}
+#preview hr{border:0;border-top:1px solid var(--line);margin:2em 0}
+#preview table{border-collapse:collapse}#preview th,#preview td{border:1px solid var(--line);padding:4px 12px;text-align:left}
+#preview img{max-width:100%;border-radius:8px}
+/* ── find bar ── */
+.find{position:absolute;top:12px;right:24px;z-index:4;display:none;gap:8px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px;box-shadow:0 12px 32px rgba(0,0,0,.35)}
+.find.open{display:flex}
+.find input{width:160px;padding:4px 8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);outline:0;font-size:13px}
+.find input:focus{border-color:var(--ink-f)}
+.find .n{font-size:12px;color:var(--ink-f);min-width:48px;font-variant-numeric:tabular-nums}
+.find .btn{padding:4px 8px;font-size:12px}
+/* ── history drawer ── */
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(380px,100%);background:var(--panel);border-left:1px solid var(--line);z-index:8;display:flex;flex-direction:column;transform:translateX(16px);opacity:0;visibility:hidden;transition:transform .25s var(--ease),opacity .25s var(--ease),visibility .25s}
+.drawer.open{transform:none;opacity:1;visibility:visible}
+.drawer header{border-bottom:1px solid var(--line)}
+.drawer h3{font-family:Fraunces,serif;font-size:20px;font-weight:600;flex:1}
+.drawer .list{flex:1;overflow:auto;padding:8px}
+.ver{display:block;width:100%;text-align:left;background:none;border:1px solid transparent;border-radius:10px;padding:8px 12px;cursor:pointer;margin-bottom:4px;transition:background-color .15s var(--ease)}
+.ver:hover,.ver.sel{background:rgba(255,255,255,.06)}
+.ver.sel{border-color:var(--line)}
+.ver b{display:block;font-size:13px;font-weight:500}
+.ver span{display:block;font-size:12px;color:var(--ink-f);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.drawer .foot{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8px;justify-content:flex-end}
+.drawer .empty{padding:16px;color:var(--ink-f);font-size:14px;line-height:1.5}
+body.viewing #pad{color:var(--ink-s)}
+@media print{header,footer,.menu,.find,.drawer,.toast,#pad{display:none!important}#preview{display:block!important;color:#111;padding:0}body{background:#fff}}
+@media (max-width:600px){main.split{flex-direction:column}main.split #preview{border-left:0;border-top:1px solid var(--line)}.seg button{padding:4px 8px}.find{left:16px;right:16px;flex-wrap:wrap}}
 </style>
 </head>
 <body>
@@ -64,6 +116,7 @@ footer{display:flex;gap:16px;padding:8px 24px;font-variant-numeric:tabular-nums;
   <div class="path">/n/<input id="slug" spellcheck="false" autocomplete="off" aria-label="Note name"></div>
   <div class="grow"></div>
   <span class="status" id="status"></span>
+  <div class="seg" id="modes" role="group" aria-label="View"><button data-mode="edit" title="Edit (⌘E)">Edit</button><button data-mode="split" title="Split (⌘E)">Split</button><button data-mode="preview" title="Preview (⌘E)">Preview</button></div>
   <button class="btn" id="b-new" title="New note">New</button>
   <button class="btn" id="b-menu" aria-haspopup="true">Options</button>
 </header>
@@ -72,13 +125,32 @@ footer{display:flex;gap:16px;padding:8px 24px;font-variant-numeric:tabular-nums;
   <button id="m-link">Copy edit link</button>
   <button id="m-pw">Set password</button>
   <button id="m-mono">Monospace font</button>
+  <button id="m-hist">Version history</button>
+  <button id="m-find">Find and replace</button>
+  <hr>
   <button id="m-dl">Download as .txt</button>
+  <button id="m-md">Download as .md</button>
+  <button id="m-print">Print or save as PDF</button>
   <hr>
   <button id="m-del" class="danger">Delete note</button>
   <div id="recent-wrap" hidden><hr><h4>Recent notes</h4><div class="recent" id="recent"></div></div>
 </div>
-<main><textarea id="pad" spellcheck="true" placeholder="Start typing. Everything saves on its own." autofocus></textarea></main>
-<footer><span id="count">0 words · 0 characters</span><span class="grow"></span><span id="updated"></span></footer>
+<main id="main">
+  <div class="find" id="find">
+    <input id="f-q" placeholder="Find" aria-label="Find"><input id="f-r" placeholder="Replace" aria-label="Replace">
+    <span class="n" id="f-n"></span>
+    <button class="btn" id="f-prev" title="Previous (⇧Enter)">↑</button><button class="btn" id="f-next" title="Next (Enter)">↓</button>
+    <button class="btn" id="f-one">Replace</button><button class="btn" id="f-all">All</button><button class="btn" id="f-x" aria-label="Close find">Esc</button>
+  </div>
+  <textarea id="pad" spellcheck="true" placeholder="Start typing. Everything saves on its own. Markdown works too: # heading, - [ ] task, **bold**" autofocus></textarea>
+  <div id="preview"></div>
+</main>
+<aside class="drawer" id="drawer" aria-label="Version history">
+  <header><h3>Version history</h3><button class="btn" id="h-x">Close</button></header>
+  <div class="list" id="h-list"></div>
+  <div class="foot"><button class="btn" id="h-cancel">Back to current</button><button class="btn btn-accent" id="h-restore" disabled>Restore this version</button></div>
+</aside>
+<footer><span id="count">0 words · 0 characters</span><span id="cursor"></span><span class="grow"></span><span id="updated"></span></footer>
 
 <div class="overlay" id="dlg">
   <form class="dialog" id="dlg-form">
@@ -102,25 +174,68 @@ if (kind !== 's' && (!key || !SLUG_RE.test(key.toLowerCase()))) location.replace
 const readOnly = kind === 's';
 const slug = readOnly ? null : key.toLowerCase();
 
-let note = null, password = sessionStorage.getItem('pw:' + slug) || '', saveTimer = null, saving = false, dirty = false;
+let lastSaved = '', note = null, password = sessionStorage.getItem('pw:' + slug) || '', saveTimer = null, saving = false, dirty = false;
 
 function setStatus(t, err) { statusEl.textContent = t; statusEl.classList.toggle('err', !!err); }
 function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('show'), 1800); }
 function updateCount() {
   const v = pad.value, w = v.trim() ? v.trim().split(/\s+/).length : 0;
-  $('count').textContent = `${w} word${w === 1 ? '' : 's'} · ${v.length} character${v.length === 1 ? '' : 's'}`;
+  const mins = Math.max(1, Math.round(w / 230));
+  $('count').textContent = `${w} word${w === 1 ? '' : 's'} · ${v.length} character${v.length === 1 ? '' : 's'}` + (w > 60 ? ` · ${mins} min read` : '');
 }
+function updateCursor() {
+  if (document.activeElement !== pad) { $('cursor').textContent = ''; return; }
+  const before = pad.value.slice(0, pad.selectionStart).split('\n');
+  const sel = pad.selectionEnd - pad.selectionStart;
+  $('cursor').textContent = `Ln ${before.length}, Col ${before.at(-1).length + 1}` + (sel ? ` · ${sel} selected` : '');
+}
+['keyup', 'click', 'select', 'focus', 'blur'].forEach(ev => pad.addEventListener(ev, updateCursor));
+
+// ── markdown preview ──
+let mode = 'edit';
+const TASK_RE = /^(\s*(?:[-*+]|\d+[.)])\s+)\[( |x|X)\]/gm;
+function renderPreview() {
+  if (mode === 'edit' || !window.marked) return;
+  const html = marked.parse(pad.value || '', { gfm: true, breaks: true });
+  $('preview').innerHTML = window.DOMPurify ? DOMPurify.sanitize(html) : '';
+  $('preview').querySelectorAll('input[type=checkbox]').forEach((cb, i) => {
+    cb.disabled = pad.readOnly; cb.dataset.i = i;
+  });
+  $('preview').querySelectorAll('a[href]').forEach(a => { a.target = '_blank'; a.rel = 'noopener noreferrer'; });
+}
+$('preview').addEventListener('change', e => {
+  const cb = e.target; if (cb.type !== 'checkbox' || pad.readOnly) return;
+  let n = -1, target = Number(cb.dataset.i);
+  pad.value = pad.value.replace(TASK_RE, (m, pre) => (++n === target ? pre + (cb.checked ? '[x]' : '[ ]') : m));
+  pad.dispatchEvent(new Event('input'));
+});
+function setMode(m) {
+  if (!['edit', 'split', 'preview'].includes(m)) m = 'edit';
+  if (pad.readOnly && m === 'split') m = 'preview';
+  mode = m; $('main').className = m === 'edit' ? '' : m;
+  document.querySelectorAll('#modes button').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === m));
+  if (!pad.readOnly) localStorage.setItem('note-mode', m);
+  renderPreview();
+  if (m !== 'preview') pad.focus();
+}
+$('modes').onclick = e => { const b = e.target.closest('button'); if (b) setMode(b.dataset.mode); };
+// keep split panes scrolled together
+pad.addEventListener('scroll', () => {
+  if (mode !== 'split') return;
+  const pv = $('preview'), k = pad.scrollTop / Math.max(1, pad.scrollHeight - pad.clientHeight);
+  pv.scrollTop = k * (pv.scrollHeight - pv.clientHeight);
+});
 function updatedLabel() {
   $('updated').textContent = note && note.updated ? 'Saved ' + new Date(note.updated).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : '';
 }
 function applyMono(on) { pad.classList.toggle('mono', on); $('m-mono').textContent = on ? 'Regular font' : 'Monospace font'; localStorage.setItem('note-mono', on ? '1' : ''); }
 
 // ── dialog (no native prompt/alert) ──
-function ask({ title, text, placeholder = '', type = 'password', ok = 'OK', cancel = true, validate }) {
+function ask({ title, text, placeholder = '', type = 'password', ok = 'OK', cancel = true, cancelLabel = 'Cancel', validate }) {
   return new Promise(resolve => {
     $('dlg-title').textContent = title; $('dlg-text').textContent = text;
     const input = $('dlg-input'); input.type = type; input.value = ''; input.placeholder = placeholder;
-    input.hidden = type === 'none'; $('dlg-ok').textContent = ok; $('dlg-cancel').hidden = !cancel; $('dlg-err').textContent = '';
+    input.hidden = type === 'none'; $('dlg-ok').textContent = ok; $('dlg-cancel').hidden = !cancel; $('dlg-cancel').textContent = cancelLabel; $('dlg-err').textContent = '';
     $('dlg').classList.add('open'); if (!input.hidden) input.focus();
     const done = v => { $('dlg').classList.remove('open'); $('dlg-form').onsubmit = $('dlg-cancel').onclick = null; resolve(v); };
     $('dlg-form').onsubmit = async e => {
@@ -146,13 +261,13 @@ function renderRecent() {
 }
 
 // ── API ──
-async function api(method, body) {
-  const r = await fetch('/api/notes/' + encodeURIComponent(slug), {
+async function api(method, body, query = '') {
+  const r = await fetch('/api/notes/' + encodeURIComponent(slug) + query, {
     method, headers: { 'Content-Type': 'application/json', 'x-note-password': password }, body: body ? JSON.stringify(body) : undefined
   });
   if (r.status === 204) return null;
   const data = await r.json().catch(() => ({}));
-  if (!r.ok) { const e = new Error(data.error || r.statusText); e.status = r.status; e.locked = data.locked; throw e; }
+  if (!r.ok) { const e = new Error(data.error || r.statusText); e.status = r.status; e.locked = data.locked; e.data = data; throw e; }
   return data;
 }
 
@@ -161,10 +276,12 @@ async function load() {
     document.title = 'Shared note · Daybook';
     $('slug').closest('.path').innerHTML = 'Shared note · read only';
     ['b-new', 'b-menu'].forEach(id => $(id).hidden = true);
+    $('modes').querySelector('[data-mode=split]').hidden = true;
+    $('modes').querySelector('[data-mode=edit]').textContent = 'Text';
     pad.readOnly = true; pad.placeholder = '';
     const r = await fetch('/api/shared/' + encodeURIComponent(key));
     if (!r.ok) { pad.value = 'This note does not exist or was deleted.'; return; }
-    note = await r.json(); pad.value = note.content; updateCount(); updatedLabel(); return;
+    note = await r.json(); pad.value = note.content; updateCount(); updatedLabel(); setMode(/^(#|\s*[-*] |\s*\d+\. |```)/m.test(note.content) ? 'preview' : 'edit'); return;
   }
   $('slug').value = slug; document.title = slug + ' · Daybook';
   try {
@@ -175,22 +292,25 @@ async function load() {
       validate: async v => { password = v; try { note = await api('GET'); return ''; } catch { return 'Wrong password.'; } } });
     sessionStorage.setItem('pw:' + slug, password);
   }
-  pad.value = note.content; updateCount(); updatedLabel();
+  pad.value = lastSaved = note.content; updateCount(); updatedLabel(); renderPreview();
   $('m-pw').textContent = note.hasPassword ? 'Change or remove password' : 'Set password';
   if (note.updated) remember(slug);
   renderRecent();
 }
 
 async function save(extra = {}) {
-  if (readOnly) return;
-  clearTimeout(saveTimer);
+  if (readOnly || viewing) return;
+  clearTimeout(saveTimer); saveTimer = null;
   if (saving) { dirty = true; return; }
   saving = true; dirty = false; setStatus('Saving…');
   localStorage.setItem('note:' + slug, pad.value);
   try {
-    note = await api('PUT', { content: pad.value, ...extra });
+    const content = pad.value;
+    note = await api('PUT', { content, baseUpdated: note ? note.updated : 0, ...extra });
+    lastSaved = content;
     setStatus('Saved'); updatedLabel(); remember(slug); renderRecent();
   } catch (e) {
+    if (e.status === 409 && e.data && e.data.note) { saving = false; return resolveConflict(e.data.note, extra); }
     setStatus(e.locked ? 'Locked. Reload to unlock.' : 'Offline. Kept in this browser.', true);
   } finally {
     saving = false;
@@ -198,12 +318,56 @@ async function save(extra = {}) {
   }
 }
 
-pad.addEventListener('input', () => { updateCount(); setStatus('Editing…'); clearTimeout(saveTimer); saveTimer = setTimeout(save, 700); });
+async function resolveConflict(theirs, extra) {
+  setStatus('Changed elsewhere', true);
+  const keep = await ask({ title: 'This note changed somewhere else',
+    text: 'It was saved from another tab or device at ' + new Date(theirs.updated).toLocaleTimeString([], { timeStyle: 'short' }) +
+      '. Keep your version, or load theirs? The version you don’t keep stays in the history.',
+    type: 'none', ok: 'Keep mine', cancelLabel: 'Load theirs' });
+  if (keep !== null) return save({ ...extra, force: true, snapshot: true });
+  // keep ours recoverable in this browser, then show theirs
+  localStorage.setItem('note-discarded:' + slug, pad.value);
+  note = theirs; pad.value = lastSaved = theirs.content; updateCount(); updatedLabel(); renderPreview(); setStatus('Loaded latest');
+}
+
+// ── live refresh: pick up edits made elsewhere while this tab is idle ──
+setInterval(async () => {
+  if (readOnly || !note || document.hidden || saving || saveTimer || pad.value !== lastSaved || $('drawer').classList.contains('open')) return;
+  try {
+    const fresh = await api('GET', null, '?since=' + (note.updated || 0));
+    if (!fresh || fresh.updated <= note.updated) return;
+    const { selectionStart: a, selectionEnd: b, scrollTop } = pad;
+    note = fresh; pad.value = lastSaved = fresh.content;
+    pad.setSelectionRange(Math.min(a, pad.value.length), Math.min(b, pad.value.length)); pad.scrollTop = scrollTop;
+    updateCount(); updatedLabel(); renderPreview(); toast('Updated from another device');
+  } catch {}
+}, 15000);
+
+pad.addEventListener('input', () => { updateCount(); clearTimeout(renderPreview.t); renderPreview.t = setTimeout(renderPreview, 120); setStatus('Editing…'); clearTimeout(saveTimer); saveTimer = setTimeout(() => { saveTimer = null; save(); }, 700); });
 pad.addEventListener('keydown', e => {
   if (e.key === 'Tab' && !pad.readOnly) { e.preventDefault(); pad.setRangeText('\t', pad.selectionStart, pad.selectionEnd, 'end'); pad.dispatchEvent(new Event('input')); }
   if ((e.metaKey || e.ctrlKey) && e.key === 's') { e.preventDefault(); save(); }
+  // continue lists and checklists on Enter
+  if (e.key === 'Enter' && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.isComposing && pad.selectionStart === pad.selectionEnd) {
+    const start = pad.value.lastIndexOf('\n', pad.selectionStart - 1) + 1, line = pad.value.slice(start, pad.selectionStart);
+    const m = line.match(/^(\s*)([-*+]|\d+[.)])(\s+)(\[[ xX]\]\s+)?/);
+    if (!m) return;
+    e.preventDefault();
+    if (line.trim() === m[0].trim()) { pad.setRangeText('', start, pad.selectionStart, 'end'); }   // empty item ends the list
+    else {
+      const num = /\d/.test(m[2]) ? (parseInt(m[2]) + 1) + m[2].slice(-1) : m[2];
+      pad.setRangeText('\n' + m[1] + num + m[3] + (m[4] ? '[ ] ' : ''), pad.selectionStart, pad.selectionEnd, 'end');
+    }
+    pad.dispatchEvent(new Event('input'));
+  }
 });
-window.addEventListener('beforeunload', e => { if (saveTimer || saving) { save(); e.preventDefault(); } });
+document.addEventListener('keydown', e => {
+  const mod = e.metaKey || e.ctrlKey;
+  if (mod && e.key.toLowerCase() === 'e') { e.preventDefault(); setMode(mode === 'edit' ? 'split' : mode === 'split' ? 'preview' : 'edit'); }
+  if (mod && e.key.toLowerCase() === 'h' && !readOnly) { e.preventDefault(); openFind(); }
+  if (e.key === 'Escape') { closeFind(); closeHistory(); }
+});
+window.addEventListener('beforeunload', e => { if (!readOnly && (saveTimer || saving || pad.value !== lastSaved)) { save(); e.preventDefault(); } });
 
 // rename = move to another URL (copies content, old note stays unless deleted)
 $('slug').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); if (e.key === 'Escape') { e.target.value = slug; e.target.blur(); } });
@@ -226,13 +390,112 @@ $('m-share').onclick = async () => {
   if (note && note.shareId) copy(location.origin + '/s/' + note.shareId, 'Read-only link copied');
   else toast('Save the note first');
 };
-$('m-mono').onclick = () => { closeMenu(); applyMono(!pad.classList.contains('mono')); };
-$('m-dl').onclick = () => {
+$('m-md').onclick = () => download(slug + '.md', 'text/markdown');
+$('m-print').onclick = () => { closeMenu(); const prev = mode; setMode('preview'); setTimeout(() => { print(); setMode(prev); }, 50); };
+$('m-find').onclick = () => { closeMenu(); openFind(); };
+$('m-hist').onclick = () => { closeMenu(); openHistory(); };
+function download(name, type) {
   closeMenu();
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([pad.value], { type: 'text/plain' })); a.download = slug + '.txt'; a.click();
-  URL.revokeObjectURL(a.href);
+  a.href = URL.createObjectURL(new Blob([pad.value], { type })); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+// ── find and replace ──
+let hits = [], hit = -1;
+function openFind() {
+  if (mode === 'preview') setMode('split');
+  $('find').classList.add('open');
+  const sel = pad.value.slice(pad.selectionStart, pad.selectionEnd);
+  if (sel && !sel.includes('\n')) $('f-q').value = sel;
+  $('f-q').focus(); $('f-q').select(); search();
+}
+function closeFind() { if (!$('find').classList.contains('open')) return; $('find').classList.remove('open'); pad.focus(); }
+function search(keepPos) {
+  const q = $('f-q').value; hits = [];
+  if (q) { const v = pad.value.toLowerCase(), ql = q.toLowerCase(); for (let i = v.indexOf(ql); i !== -1; i = v.indexOf(ql, i + ql.length)) hits.push(i); }
+  if (!keepPos) hit = hits.findIndex(i => i >= pad.selectionStart);
+  if (hit < 0 || hit >= hits.length) hit = hits.length ? 0 : -1;
+  $('f-n').textContent = q ? (hits.length ? `${hit + 1} of ${hits.length}` : 'No results') : '';
+}
+function go(d) {
+  if (!hits.length) return;
+  hit = (hit + d + hits.length) % hits.length;
+  const q = $('f-q').value;
+  pad.focus(); pad.setSelectionRange(hits[hit], hits[hit] + q.length);
+  // scroll the match into view
+  const line = pad.value.slice(0, hits[hit]).split('\n').length;
+  pad.scrollTop = Math.max(0, line * parseFloat(getComputedStyle(pad).lineHeight) - pad.clientHeight / 2);
+  $('f-n').textContent = `${hit + 1} of ${hits.length}`;
+  $('f-q').focus();
+}
+$('f-q').oninput = () => search();
+$('f-q').onkeydown = $('f-r').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); e.target.id === 'f-r' ? $('f-one').click() : go(e.shiftKey ? -1 : 1); } };
+$('f-next').onclick = () => go(1); $('f-prev').onclick = () => go(-1); $('f-x').onclick = closeFind;
+$('f-one').onclick = () => {
+  if (!hits.length) return;
+  const q = $('f-q').value, at = hits[hit];
+  pad.setRangeText($('f-r').value, at, at + q.length, 'end'); pad.dispatchEvent(new Event('input'));
+  search(true); if (hits.length) go(0);
 };
+$('f-all').onclick = () => {
+  const q = $('f-q').value; if (!q || !hits.length) return;
+  const n = hits.length;
+  pad.value = pad.value.replace(new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), () => $('f-r').value);
+  pad.dispatchEvent(new Event('input')); search(); toast(`Replaced ${n}`);
+};
+
+// ── version history ──
+let viewing = null, current = '';
+function fmtWhen(t) { return new Date(t).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }); }
+async function openHistory() {
+  if (saveTimer || pad.value !== lastSaved) await save();
+  current = pad.value; viewing = null; $('h-restore').disabled = true;
+  $('drawer').classList.add('open'); $('h-list').innerHTML = '<div class="empty">Loading…</div>';
+  let list = [];
+  try { list = await api('GET', null, '?history=1'); } catch { $('h-list').innerHTML = '<div class="empty">Could not load history.</div>'; return; }
+  $('h-list').innerHTML = '';
+  const cur = document.createElement('button'); cur.className = 'ver sel';
+  cur.innerHTML = '<b>Current version</b><span></span>'; cur.querySelector('span').textContent = note && note.updated ? fmtWhen(note.updated) : '';
+  cur.onclick = () => showVersion(null, cur);
+  $('h-list').appendChild(cur);
+  if (!list.length) { const d = document.createElement('div'); d.className = 'empty'; d.textContent = 'No earlier versions yet. A snapshot is kept every few minutes while you edit.'; $('h-list').appendChild(d); }
+  list.forEach(v => {
+    const b = document.createElement('button'); b.className = 'ver';
+    b.innerHTML = '<b></b><span></span>';
+    b.querySelector('b').textContent = fmtWhen(v.created);
+    b.querySelector('span').textContent = (v.preview || 'Empty').replace(/\s+/g, ' ') + ` · ${v.size} chars`;
+    b.onclick = () => showVersion(v.id, b);
+    $('h-list').appendChild(b);
+  });
+}
+async function showVersion(id, el) {
+  document.querySelectorAll('.ver').forEach(x => x.classList.toggle('sel', x === el));
+  if (!id) { viewing = null; pad.value = current; }
+  else {
+    try { const v = await api('GET', null, '?version=' + id); viewing = v; pad.value = v.content; }
+    catch { toast('Could not load that version'); return; }
+  }
+  pad.readOnly = !!viewing; document.body.classList.toggle('viewing', !!viewing);
+  $('h-restore').disabled = !viewing; updateCount(); renderPreview();
+}
+function closeHistory() {
+  if (!$('drawer').classList.contains('open')) return;
+  if (viewing) { pad.value = current; viewing = null; pad.readOnly = false; document.body.classList.remove('viewing'); updateCount(); renderPreview(); }
+  $('drawer').classList.remove('open');
+}
+$('h-x').onclick = $('h-cancel').onclick = closeHistory;
+$('h-restore').onclick = async () => {
+  if (!viewing) return;
+  const text = viewing.content, when = viewing.created;
+  viewing = null; pad.readOnly = false; document.body.classList.remove('viewing');
+  pad.value = text; $('drawer').classList.remove('open'); updateCount(); renderPreview();
+  await save({ snapshot: true });
+  toast('Restored version from ' + fmtWhen(when));
+};
+
+$('m-mono').onclick = () => { closeMenu(); applyMono(!pad.classList.contains('mono')); };
+$('m-dl').onclick = () => download(slug + '.txt', 'text/plain');
 $('m-pw').onclick = async () => {
   closeMenu();
   const v = await ask({ title: note && note.hasPassword ? 'Change password' : 'Set a password',
@@ -256,6 +519,7 @@ $('m-del').onclick = async () => {
 };
 
 applyMono(!!localStorage.getItem('note-mono'));
+if (!readOnly) setMode(localStorage.getItem('note-mode') || 'edit');
 load();
 </script>
 </body>

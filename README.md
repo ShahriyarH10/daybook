@@ -90,4 +90,13 @@ needed.
 Open `/n/<any-name>` (or just `/n` for a random name) to get a plain-text note at that URL.
 It autosaves as you type. The Options menu can set a password, copy a read-only link
 (`/s/<id>`), switch to a monospace font, download as `.txt`, or delete the note.
-Re-run `schema.sql` once to create the `notes` table.
+Power features:
+
+- **Markdown** with Edit / Split / Preview modes (⌘/Ctrl+E cycles). Checklists (`- [ ]`) are clickable in the preview, and lists continue when you press Enter.
+- **Version history**: a snapshot is kept at most every 5 minutes (last 50). Browse and restore from Options → Version history.
+- **Conflict protection**: if the note was saved elsewhere since you opened it, you choose to keep yours or load theirs.
+- **Live refresh**: idle tabs pick up edits from other devices every 15 seconds.
+- **Find and replace** (⌘/Ctrl+H), cursor position and reading time in the footer.
+- **Export** as .txt, .md, or print / save as PDF (prints the rendered preview).
+
+Re-run `schema.sql` once to create the `notes` and `note_versions` tables.

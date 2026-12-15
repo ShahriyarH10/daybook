@@ -33,3 +33,12 @@ CREATE TABLE IF NOT EXISTS notes (
   created_at     BIGINT NOT NULL,
   updated_at     BIGINT NOT NULL
 );
+
+-- Note history: a snapshot of the previous content, at most one every 5 minutes per note
+CREATE TABLE IF NOT EXISTS note_versions (
+  id          BIGSERIAL PRIMARY KEY,
+  slug        TEXT NOT NULL REFERENCES notes(slug) ON DELETE CASCADE,
+  content     TEXT NOT NULL,
+  created_at  BIGINT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_note_versions_slug ON note_versions (slug, created_at DESC);
