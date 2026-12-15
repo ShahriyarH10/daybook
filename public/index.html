@@ -612,7 +612,7 @@ function openJournal(entry) {
   if ($('j-del')) $('j-del').onclick = () => act('jdel', nodes.get('j:' + j.id));
   if ($('j-today')) $('j-today').onclick = () => openJournal();
 }
-$('b-journal').onclick = openJournal;
+$('b-journal').onclick = () => openJournal();
 
 /* ── search: dim non-matching nodes ── */
 let query = '';
