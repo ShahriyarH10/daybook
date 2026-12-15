@@ -1,19 +1,8 @@
 import { neon } from '@neondatabase/serverless';
 
-const sql = neon(process.env.DATABASE_URL);
+import { rowToTask, nextCompletedAt } from '../_tasks.js';
 
-function rowToTask(row) {
-  return {
-    id: row.id,
-    title: row.title,
-    category: row.category,
-    priority: row.priority,
-    due: row.due ? row.due.toISOString().slice(0, 10) : '',
-    notes: row.notes || '',
-    done: row.done,
-    created: Number(row.created_at)
-  };
-}
+const sql = neon(process.env.DATABASE_URL);
 
 export default async function handler(req, res) {
   const { id } = req.query;
@@ -39,6 +28,7 @@ export default async function handler(req, res) {
       const due      = body.due      !== undefined ? (body.due || null) : current.due;
       const notes    = body.notes    !== undefined ? body.notes        : current.notes;
       const done     = body.done     !== undefined ? body.done         : current.done;
+      const completedAt = nextCompletedAt(current.done, done, current.completed_at == null ? null : Number(current.completed_at), Date.now());
 
       const rows = await sql`
         UPDATE tasks
@@ -47,7 +37,8 @@ export default async function handler(req, res) {
             priority = ${priority},
             due = ${due},
             notes = ${notes},
-            done = ${done}
+            done = ${done},
+            completed_at = ${completedAt}
         WHERE id = ${id}
         RETURNING *
       `;

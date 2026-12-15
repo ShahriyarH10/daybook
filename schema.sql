@@ -42,3 +42,6 @@ CREATE TABLE IF NOT EXISTS note_versions (
   created_at  BIGINT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_note_versions_slug ON note_versions (slug, created_at DESC);
+
+-- When a task was marked done (ms epoch); NULL when open or completed before this column existed
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS completed_at BIGINT;

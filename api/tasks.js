@@ -1,19 +1,8 @@
 import { neon } from '@neondatabase/serverless';
 
-const sql = neon(process.env.DATABASE_URL);
+import { rowToTask } from './_tasks.js';
 
-function rowToTask(row) {
-  return {
-    id: row.id,
-    title: row.title,
-    category: row.category,
-    priority: row.priority,
-    due: row.due ? row.due.toISOString().slice(0, 10) : '',
-    notes: row.notes || '',
-    done: row.done,
-    created: Number(row.created_at)
-  };
-}
+const sql = neon(process.env.DATABASE_URL);
 
 export default async function handler(req, res) {
   try {
@@ -30,7 +19,7 @@ export default async function handler(req, res) {
       }
 
       const rows = await sql`
-        INSERT INTO tasks (id, title, category, priority, due, notes, done, created_at)
+        INSERT INTO tasks (id, title, category, priority, due, notes, done, created_at, completed_at)
         VALUES (
           ${id},
           ${title.trim()},
@@ -39,7 +28,8 @@ export default async function handler(req, res) {
           ${due || null},
           ${notes || ''},
           ${done || false},
-          ${created || Date.now()}
+          ${created || Date.now()},
+          ${done ? Date.now() : null}
         )
         RETURNING *
       `;
