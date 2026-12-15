@@ -84,3 +84,10 @@ fallbacks for older browsers, Safari pinned tabs, and iOS home screen
 icons. Vercel serves everything in `public/` from the site root, so
 `/favicon.ico` etc. resolve correctly once deployed — no extra config
 needed.
+
+## Notepad
+
+Open `/n/<any-name>` (or just `/n` for a random name) to get a plain-text note at that URL.
+It autosaves as you type. The Options menu can set a password, copy a read-only link
+(`/s/<id>`), switch to a monospace font, download as `.txt`, or delete the note.
+Re-run `schema.sql` once to create the `notes` table.

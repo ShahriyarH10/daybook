@@ -1,5 +1,8 @@
 {
   "rewrites": [
+    { "source": "/n", "destination": "/note.html" },
+    { "source": "/n/:slug", "destination": "/note.html" },
+    { "source": "/s/:id", "destination": "/note.html" },
     { "source": "/((?!api/).*)", "destination": "/$1" }
   ]
 }

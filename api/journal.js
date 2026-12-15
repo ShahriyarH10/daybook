@@ -26,7 +26,7 @@ export default async function handler(req, res) {
       const rows = await sql`
         INSERT INTO journal_entries (id, date, content, created_at, updated_at)
         VALUES (${id}, ${date}, ${content || ''}, ${now}, ${now})
-        ON CONFLICT (id) DO UPDATE
+        ON CONFLICT (date) DO UPDATE
           SET content = EXCLUDED.content, updated_at = EXCLUDED.updated_at
         RETURNING *
       `;

@@ -170,7 +170,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 
 <div class="hud legend glass">
   <div><b>Size</b> = priority · <b>Glow</b> = pending · <b style="color:var(--rose)">Red pulse</b> = overdue</div>
-  <div class="row"><button id="b-home">Recenter</button><button id="b-spin">Pause orbit</button><button id="b-lbl">Labels: auto</button><a href="/classic.html" style="color:var(--ink-s)">Classic view</a></div>
+  <div class="row"><button id="b-home">Recenter</button><button id="b-spin">Pause orbit</button><button id="b-lbl">Labels: auto</button><a href="/classic.html" style="color:var(--ink-s)">Classic view</a><a href="/n" style="color:var(--ink-s)">Notepad</a></div>
 </div>
 <div class="hint">Drag to orbit · scroll to zoom · click any node</div>
 
@@ -209,7 +209,42 @@ const API = '/api/tasks', JAPI = '/api/journal', LS = 'daybook_tasks_v1', LSJ = 
 let tasks = [], journal = [];
 const load = k => { try { return JSON.parse(localStorage.getItem(k) || '[]'); } catch { return []; } };
 const saveLS = () => { try { localStorage.setItem(LS, JSON.stringify(tasks)); localStorage.setItem(LSJ, JSON.stringify(journal)); } catch {} };
-const req = (url, method, body) => fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) }).catch(() => {});
+/* Writes go through a persistent outbox: queued in localStorage, sent in order,
+   and kept for retry on network/5xx errors so nothing is silently lost. */
+const OUTBOX = 'daybook_outbox_v1';
+let outbox = load(OUTBOX), flushing = null, warned = false;
+const saveOutbox = () => { try { localStorage.setItem(OUTBOX, JSON.stringify(outbox)); } catch {} };
+const req = (url, method, body) => { outbox.push({ url, method, body }); saveOutbox(); return flush(); };
+function flush() {
+  return flushing ??= (async () => {
+    while (outbox.length) {
+      const op = outbox[0];
+      let r;
+      try { r = await fetch(op.url, { method: op.method, headers: { 'Content-Type': 'application/json' }, body: op.body && JSON.stringify(op.body) }); }
+      catch { r = null; }
+      if (!r || r.status >= 500) {   // transient: keep queued, retry later
+        if (!warned) { warned = true; toast('Offline — changes kept on this device, will sync'); }
+        return false;
+      }
+      outbox.shift();
+      if (!r.ok && r.status !== 404) { console.error('Save rejected', op, r.status); toast('A change was rejected by the server'); }
+      if (r.ok && op.method === 'POST' && op.url === JAPI) {
+        // Server may merge into an existing entry for that date — adopt its id.
+        const e = await r.json().catch(() => null);
+        if (e && e.id !== op.body.id) {
+          const j = journal.find(x => x.id === op.body.id); if (j) j.id = e.id;
+          outbox.forEach(o => { if (o.url === `${JAPI}/${op.body.id}`) o.url = `${JAPI}/${e.id}`; });
+          saveLS(); sync();
+        }
+      }
+      saveOutbox();
+    }
+    if (warned) { warned = false; toast('All changes synced'); }
+    return true;
+  })().finally(() => { flushing = null; });
+}
+addEventListener('online', flush);
+setInterval(() => outbox.length && flush(), 30000);
 
 const CATS = {
   academics: { label: 'Academics', color: '#7FA3C8' },
@@ -694,6 +729,8 @@ async function boot() {
   setTimeout(() => $('loader').classList.add('gone'), 300);
   flight = { t: 0, fromP: camera.position.clone(), fromT: new THREE.Vector3(), toT: new THREE.Vector3(), toP: new THREE.Vector3(0, 160, innerWidth < 760 ? 820 : 600) };
   flight.t = -0.4;   // brief hold before the fly-in
+  // Push pending local changes first; if any remain unsent, keep local data rather than overwrite it.
+  if (!(await flush())) return;
   const [tr, jr] = await Promise.all([fetch(API).catch(() => null), fetch(JAPI).catch(() => null)]);
   try { if (tr?.ok) { const r = await tr.json(); if (r.length || !tasks.length) tasks = r; } } catch {}
   try { if (jr?.ok) { const r = await jr.json(); if (r.length || !journal.length) journal = r.map(e => ({ ...e, date: String(e.date).slice(0, 10) })); } } catch {}

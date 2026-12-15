@@ -1196,22 +1196,30 @@ const CIRC=2*Math.PI*37;
 function lsLoad(){try{return JSON.parse(localStorage.getItem(LS_KEY)||'[]');}catch{return[];}}
 function lsSave(){try{localStorage.setItem(LS_KEY,JSON.stringify(tasks));}catch{}}
 
-/* ── API calls (fire & forget after local update) ───── */
-async function apiCreate(t){
-  try{
-    const r=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(t)});
-    if(!r.ok)throw 0;
-  }catch{}
+/* ── API calls: persistent outbox (shared with index.html), retried on failure ── */
+const OUTBOX='daybook_outbox_v1';
+let outbox=(()=>{try{return JSON.parse(localStorage.getItem(OUTBOX)||'[]');}catch{return[];}})(),flushing=null;
+function saveOutbox(){try{localStorage.setItem(OUTBOX,JSON.stringify(outbox));}catch{}}
+function enqueue(url,method,body){outbox.push({url,method,body});saveOutbox();return flush();}
+function flush(){
+  return flushing??=(async()=>{
+    while(outbox.length){
+      const op=outbox[0];let r;
+      try{r=await fetch(op.url,{method:op.method,headers:{'Content-Type':'application/json'},body:op.body&&JSON.stringify(op.body)});}
+      catch{r=null;}
+      if(!r||r.status>=500){console.warn('Daybook: offline, changes queued for retry');return false;}
+      outbox.shift();
+      if(!r.ok&&r.status!==404)console.error('Daybook: save rejected',op,r.status);
+      saveOutbox();
+    }
+    return true;
+  })().finally(()=>{flushing=null;});
 }
-async function apiPatch(id,p){
-  try{
-    const r=await fetch(`${API}/${id}`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(p)});
-    if(!r.ok)throw 0;
-  }catch{}
-}
-async function apiDel(id){
-  try{await fetch(`${API}/${id}`,{method:'DELETE'});}catch{}
-}
+addEventListener('online',flush);
+setInterval(()=>outbox.length&&flush(),30000);
+const apiCreate=t=>enqueue(API,'POST',t);
+const apiPatch=(id,p)=>enqueue(`${API}/${id}`,'PATCH',p);
+const apiDel=id=>enqueue(`${API}/${id}`,'DELETE');
 
 /* ── init: load local first, then sync from remote ─── */
 async function init(){
@@ -1221,6 +1229,7 @@ async function init(){
 
   $('topbar-date').textContent=new Date().toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'});
 
+  if(!(await flush()))return; // unsent local changes: don't overwrite them
   try{
     const r=await fetch(API);
     if(!r.ok)throw 0;

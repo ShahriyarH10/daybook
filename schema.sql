@@ -23,3 +23,13 @@ CREATE TABLE IF NOT EXISTS journal_entries (
 );
 
 CREATE INDEX IF NOT EXISTS idx_journal_date ON journal_entries (date DESC);
+
+-- Notepad: free-form notes addressed by URL (/n/<slug>), like notepad.pw
+CREATE TABLE IF NOT EXISTS notes (
+  slug           TEXT PRIMARY KEY,
+  content        TEXT NOT NULL DEFAULT '',
+  password_hash  TEXT,                 -- scrypt "salt:hash", NULL = open note
+  share_id       TEXT NOT NULL UNIQUE, -- read-only link (/s/<share_id>)
+  created_at     BIGINT NOT NULL,
+  updated_at     BIGINT NOT NULL
+);

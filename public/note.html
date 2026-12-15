@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Note · Daybook</title>
+<link rel="icon" href="/favicon.ico">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0B0A10;--panel:#15131C;--line:rgba(255,255,255,.09);--ink:#F4EFE6;--ink-s:#B9B2A6;--ink-f:#7C766D;--accent:#E8743F;--rose:#E86A6A;--sage:#9DB58C}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+button,input,textarea{font:inherit;color:inherit}
+body{display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:12px;padding:14px 20px;border-bottom:1px solid var(--line)}
+.brand{font-family:Fraunces,serif;font-size:20px;font-weight:700;text-decoration:none;color:var(--ink)}
+.brand span{color:var(--accent)}
+.path{color:var(--ink-f);font-size:14px;display:flex;align-items:center;gap:2px;min-width:0}
+.path input{background:none;border:0;outline:0;color:var(--ink);font-size:14px;width:16ch;border-bottom:1px dashed transparent}
+.path input:focus{border-bottom-color:var(--ink-f)}
+.grow{flex:1}
+.status{font-size:12px;color:var(--ink-f);white-space:nowrap}
+.status.err{color:var(--rose)}
+.btn{border:1px solid var(--line);background:rgba(255,255,255,.04);cursor:pointer;border-radius:8px;padding:7px 12px;font-size:13px;font-weight:500}
+.btn:hover{background:rgba(255,255,255,.09)}
+.btn-accent{background:var(--accent);border-color:var(--accent);color:#1a0f08;font-weight:600}
+.btn-accent:hover{background:#f08350}
+main{flex:1;display:flex;min-height:0}
+textarea#pad{flex:1;resize:none;border:0;outline:0;background:none;padding:28px max(20px,calc(50% - 380px));font-size:16px;line-height:1.7;tab-size:4}
+textarea#pad.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14px}
+textarea#pad[readonly]{color:var(--ink-s)}
+footer{display:flex;gap:16px;padding:8px 20px;border-top:1px solid var(--line);font-size:12px;color:var(--ink-f)}
+.menu{position:absolute;top:56px;right:20px;width:280px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px;display:none;z-index:5;box-shadow:0 12px 32px rgba(0,0,0,.4)}
+.menu.open{display:block}
+.menu button{display:block;width:100%;text-align:left;background:none;border:0;padding:9px 10px;border-radius:8px;cursor:pointer;font-size:14px}
+.menu button:hover{background:rgba(255,255,255,.06)}
+.menu .danger{color:var(--rose)}
+.menu hr{border:0;border-top:1px solid var(--line);margin:6px 0}
+.menu h4{font-size:12px;font-weight:500;color:var(--ink-f);padding:8px 10px 4px}
+.menu .recent a{display:block;padding:6px 10px;color:var(--ink-s);text-decoration:none;font-size:13px;border-radius:6px}
+.menu .recent a:hover{background:rgba(255,255,255,.06);color:var(--ink)}
+.overlay{position:fixed;inset:0;background:rgba(5,5,8,.7);display:none;align-items:center;justify-content:center;z-index:10;padding:20px}
+.overlay.open{display:flex}
+.dialog{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:22px;width:100%;max-width:360px}
+.dialog h3{font-family:Fraunces,serif;font-size:19px;font-weight:600;margin-bottom:6px}
+.dialog p{color:var(--ink-s);font-size:14px;line-height:1.5;margin-bottom:14px}
+.dialog input{width:100%;padding:10px 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);outline:0;margin-bottom:12px}
+.dialog input:focus{border-color:var(--ink-f)}
+.dialog .err{color:var(--rose);font-size:13px;margin:-4px 0 10px;min-height:1em}
+.dialog .row{display:flex;gap:8px;justify-content:flex-end}
+.toast{position:fixed;bottom:48px;left:50%;transform:translateX(-50%);background:var(--panel);border:1px solid var(--line);padding:9px 14px;border-radius:8px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.show{opacity:1}
+@media (max-width:600px){header{padding:12px 14px;gap:8px}.path input{width:10ch}textarea#pad{padding:18px 16px}.status{display:none}}
+</style>
+</head>
+<body>
+<header>
+  <a class="brand" href="/">Day<span>book</span></a>
+  <div class="path">/n/<input id="slug" spellcheck="false" autocomplete="off" aria-label="Note name"></div>
+  <div class="grow"></div>
+  <span class="status" id="status"></span>
+  <button class="btn" id="b-new" title="New note">New</button>
+  <button class="btn" id="b-menu" aria-haspopup="true">Options</button>
+</header>
+<div class="menu" id="menu">
+  <button id="m-share">Copy read-only link</button>
+  <button id="m-link">Copy edit link</button>
+  <button id="m-pw">Set password</button>
+  <button id="m-mono">Monospace font</button>
+  <button id="m-dl">Download as .txt</button>
+  <hr>
+  <button id="m-del" class="danger">Delete note</button>
+  <div id="recent-wrap" hidden><hr><h4>Recent notes</h4><div class="recent" id="recent"></div></div>
+</div>
+<main><textarea id="pad" spellcheck="true" placeholder="Start typing. Everything saves on its own." autofocus></textarea></main>
+<footer><span id="count">0 words · 0 characters</span><span class="grow"></span><span id="updated"></span></footer>
+
+<div class="overlay" id="dlg">
+  <form class="dialog" id="dlg-form">
+    <h3 id="dlg-title"></h3>
+    <p id="dlg-text"></p>
+    <input id="dlg-input" type="password" autocomplete="off">
+    <div class="err" id="dlg-err"></div>
+    <div class="row"><button type="button" class="btn" id="dlg-cancel">Cancel</button><button class="btn btn-accent" id="dlg-ok">OK</button></div>
+  </form>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const pad = $('pad'), statusEl = $('status');
+const SLUG_RE = /^[a-z0-9][a-z0-9_-]{0,63}$/;
+const randomSlug = () => Math.random().toString(36).slice(2, 9);
+
+const [, kind, key] = location.pathname.split('/');
+if (kind !== 's' && (!key || !SLUG_RE.test(key.toLowerCase()))) location.replace('/n/' + randomSlug());
+const readOnly = kind === 's';
+const slug = readOnly ? null : key.toLowerCase();
+
+let note = null, password = sessionStorage.getItem('pw:' + slug) || '', saveTimer = null, saving = false, dirty = false;
+
+function setStatus(t, err) { statusEl.textContent = t; statusEl.classList.toggle('err', !!err); }
+function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('show'), 1800); }
+function updateCount() {
+  const v = pad.value, w = v.trim() ? v.trim().split(/\s+/).length : 0;
+  $('count').textContent = `${w} word${w === 1 ? '' : 's'} · ${v.length} character${v.length === 1 ? '' : 's'}`;
+}
+function updatedLabel() {
+  $('updated').textContent = note && note.updated ? 'Saved ' + new Date(note.updated).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : '';
+}
+function applyMono(on) { pad.classList.toggle('mono', on); $('m-mono').textContent = on ? 'Regular font' : 'Monospace font'; localStorage.setItem('note-mono', on ? '1' : ''); }
+
+// ── dialog (no native prompt/alert) ──
+function ask({ title, text, placeholder = '', type = 'password', ok = 'OK', cancel = true, validate }) {
+  return new Promise(resolve => {
+    $('dlg-title').textContent = title; $('dlg-text').textContent = text;
+    const input = $('dlg-input'); input.type = type; input.value = ''; input.placeholder = placeholder;
+    input.hidden = type === 'none'; $('dlg-ok').textContent = ok; $('dlg-cancel').hidden = !cancel; $('dlg-err').textContent = '';
+    $('dlg').classList.add('open'); if (!input.hidden) input.focus();
+    const done = v => { $('dlg').classList.remove('open'); $('dlg-form').onsubmit = $('dlg-cancel').onclick = null; resolve(v); };
+    $('dlg-form').onsubmit = async e => {
+      e.preventDefault();
+      const err = validate ? await validate(input.value) : '';
+      if (err) { $('dlg-err').textContent = err; return; }
+      done(input.value);
+    };
+    $('dlg-cancel').onclick = () => done(null);
+  });
+}
+
+// ── recent notes (this browser only) ──
+function remember(s) {
+  const list = JSON.parse(localStorage.getItem('recent-notes') || '[]').filter(x => x !== s);
+  list.unshift(s); localStorage.setItem('recent-notes', JSON.stringify(list.slice(0, 8)));
+}
+function renderRecent() {
+  const list = JSON.parse(localStorage.getItem('recent-notes') || '[]').filter(x => x !== slug);
+  $('recent-wrap').hidden = !list.length;
+  $('recent').innerHTML = '';
+  list.forEach(s => { const a = document.createElement('a'); a.href = '/n/' + s; a.textContent = '/n/' + s; $('recent').appendChild(a); });
+}
+
+// ── API ──
+async function api(method, body) {
+  const r = await fetch('/api/notes/' + encodeURIComponent(slug), {
+    method, headers: { 'Content-Type': 'application/json', 'x-note-password': password }, body: body ? JSON.stringify(body) : undefined
+  });
+  if (r.status === 204) return null;
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error(data.error || r.statusText); e.status = r.status; e.locked = data.locked; throw e; }
+  return data;
+}
+
+async function load() {
+  if (readOnly) {
+    document.title = 'Shared note · Daybook';
+    $('slug').closest('.path').innerHTML = 'Shared note · read only';
+    ['b-new', 'b-menu'].forEach(id => $(id).hidden = true);
+    pad.readOnly = true; pad.placeholder = '';
+    const r = await fetch('/api/shared/' + encodeURIComponent(key));
+    if (!r.ok) { pad.value = 'This note does not exist or was deleted.'; return; }
+    note = await r.json(); pad.value = note.content; updateCount(); updatedLabel(); return;
+  }
+  $('slug').value = slug; document.title = slug + ' · Daybook';
+  try {
+    note = await api('GET');
+  } catch (e) {
+    if (!e.locked) { setStatus('Could not load. Using this browser’s copy.', true); pad.value = localStorage.getItem('note:' + slug) || ''; updateCount(); return; }
+    await ask({ title: 'This note is locked', text: 'Enter the password to open /n/' + slug + '.', ok: 'Open', cancel: false,
+      validate: async v => { password = v; try { note = await api('GET'); return ''; } catch { return 'Wrong password.'; } } });
+    sessionStorage.setItem('pw:' + slug, password);
+  }
+  pad.value = note.content; updateCount(); updatedLabel();
+  $('m-pw').textContent = note.hasPassword ? 'Change or remove password' : 'Set password';
+  if (note.updated) remember(slug);
+  renderRecent();
+}
+
+async function save(extra = {}) {
+  if (readOnly) return;
+  clearTimeout(saveTimer);
+  if (saving) { dirty = true; return; }
+  saving = true; dirty = false; setStatus('Saving…');
+  localStorage.setItem('note:' + slug, pad.value);
+  try {
+    note = await api('PUT', { content: pad.value, ...extra });
+    setStatus('Saved'); updatedLabel(); remember(slug); renderRecent();
+  } catch (e) {
+    setStatus(e.locked ? 'Locked. Reload to unlock.' : 'Offline. Kept in this browser.', true);
+  } finally {
+    saving = false;
+    if (dirty) save();
+  }
+}
+
+pad.addEventListener('input', () => { updateCount(); setStatus('Editing…'); clearTimeout(saveTimer); saveTimer = setTimeout(save, 700); });
+pad.addEventListener('keydown', e => {
+  if (e.key === 'Tab' && !pad.readOnly) { e.preventDefault(); pad.setRangeText('\t', pad.selectionStart, pad.selectionEnd, 'end'); pad.dispatchEvent(new Event('input')); }
+  if ((e.metaKey || e.ctrlKey) && e.key === 's') { e.preventDefault(); save(); }
+});
+window.addEventListener('beforeunload', e => { if (saveTimer || saving) { save(); e.preventDefault(); } });
+
+// rename = move to another URL (copies content, old note stays unless deleted)
+$('slug').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); if (e.key === 'Escape') { e.target.value = slug; e.target.blur(); } });
+$('slug').addEventListener('change', e => {
+  const s = e.target.value.trim().toLowerCase().replace(/\s+/g, '-');
+  if (!SLUG_RE.test(s)) { e.target.value = slug; toast('Use letters, numbers, - and _'); return; }
+  if (s !== slug) location.href = '/n/' + s;
+});
+
+$('b-new').onclick = () => location.href = '/n/' + randomSlug();
+$('b-menu').onclick = e => { e.stopPropagation(); $('menu').classList.toggle('open'); };
+document.addEventListener('click', e => { if (!$('menu').contains(e.target)) $('menu').classList.remove('open'); });
+const closeMenu = () => $('menu').classList.remove('open');
+
+async function copy(text, msg) { try { await navigator.clipboard.writeText(text); toast(msg); } catch { toast(text); } }
+$('m-link').onclick = () => { closeMenu(); copy(location.origin + '/n/' + slug, 'Edit link copied'); };
+$('m-share').onclick = async () => {
+  closeMenu();
+  if (!note || !note.shareId) await save();
+  if (note && note.shareId) copy(location.origin + '/s/' + note.shareId, 'Read-only link copied');
+  else toast('Save the note first');
+};
+$('m-mono').onclick = () => { closeMenu(); applyMono(!pad.classList.contains('mono')); };
+$('m-dl').onclick = () => {
+  closeMenu();
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([pad.value], { type: 'text/plain' })); a.download = slug + '.txt'; a.click();
+  URL.revokeObjectURL(a.href);
+};
+$('m-pw').onclick = async () => {
+  closeMenu();
+  const v = await ask({ title: note && note.hasPassword ? 'Change password' : 'Set a password',
+    text: note && note.hasPassword ? 'Enter a new password, or leave it empty to remove it.' : 'Anyone opening this note will need it. Read-only links keep working.',
+    ok: 'Save', placeholder: 'Password' });
+  if (v === null) return;
+  await save({ newPassword: v });
+  password = v; v ? sessionStorage.setItem('pw:' + slug, v) : sessionStorage.removeItem('pw:' + slug);
+  $('m-pw').textContent = v ? 'Change or remove password' : 'Set password';
+  toast(v ? 'Password set' : 'Password removed');
+};
+$('m-del').onclick = async () => {
+  closeMenu();
+  const ok = await ask({ title: 'Delete this note?', text: '/n/' + slug + ' and its read-only link will stop working. This can’t be undone.', type: 'none', ok: 'Delete' });
+  if (ok === null) return;
+  clearTimeout(saveTimer);
+  try { await api('DELETE'); } catch { toast('Could not delete'); return; }
+  localStorage.removeItem('note:' + slug);
+  localStorage.setItem('recent-notes', JSON.stringify(JSON.parse(localStorage.getItem('recent-notes') || '[]').filter(x => x !== slug)));
+  location.href = '/n/' + randomSlug();
+};
+
+applyMono(!!localStorage.getItem('note-mono'));
+load();
+</script>
+</body>
+</html>
