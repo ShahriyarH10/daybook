@@ -79,6 +79,10 @@ button,input,select,textarea{font:inherit;color:inherit}
 .panel.open{transform:none;opacity:1}
 .panel h2{font-family:Fraunces,serif;font-size:21px;font-weight:600;line-height:1.25;margin:8px 0 12px}
 .panel .meta{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.j-done{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0 12px}
+.j-done-h{width:100%;font-size:12px;color:var(--ink-f)}
+.j-done .chip{cursor:pointer;font-family:inherit;background:none}
+.j-done-none{font-size:12px;color:var(--ink-f);font-style:italic}
 .chip{font-size:11px;font-weight:600;padding:3px 9px;border-radius:99px;border:1px solid currentColor;opacity:.95}
 .panel p{color:var(--ink-s);font-size:14px;line-height:1.55;white-space:pre-wrap;margin-bottom:14px}
 .panel .acts{display:flex;gap:8px;flex-wrap:wrap}
@@ -207,6 +211,7 @@ import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { doneOnDay, insertLine } from '/lib/done-today.js';
 
 /* ═════════ data layer (same API + localStorage as classic) ═════════ */
 const $ = id => document.getElementById(id);
@@ -538,7 +543,7 @@ function act(a, n, cat) {
   }
   const t = n.data.item;
   if (a === 'toggle') {
-    t.done = !t.done; saveLS(); req(`${API}/${t.id}`, 'PATCH', { done: t.done });
+    t.done = !t.done; t.completed = t.done ? Date.now() : null; saveLS(); req(`${API}/${t.id}`, 'PATCH', { done: t.done });
     if (t.done) { burst(n.group.position, new THREE.Color('#9DB58C'), 90); wave(n.group.position, new THREE.Color('#9DB58C')); toast('Task complete'); }
     n.spin = 1; sync(); showPanel(n);
   } else if (a === 'edit') openModal(t);
@@ -579,7 +584,9 @@ function openJournal(entry) {
   let j = entry || journal.find(x => (x.date || '').slice(0, 10) === day);
   const hub = nodes.get(JHUB); selected = hub; flyTo(hub.target, 220); controls.autoRotate = false;
   const isToday = day === todayISO();
+  const dayDone = doneOnDay(tasks, day);
   $('p-body').innerHTML = `<span class="chip" style="color:${JCOLOR}">Journal · ${isToday ? 'today' : fmt(day)}</span><h2>${new Date(day + 'T00:00:00').toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</h2>
+    <div class="j-done"><div class="j-done-h">Done today</div>${dayDone.length ? dayDone.map((t, i) => `<button type="button" class="chip" data-i="${i}" style="color:${CATS[normCat(t.category)].color}">${esc(t.title)}</button>`).join('') : '<span class="j-done-none">Nothing ticked off yet</span>'}</div>
     <textarea id="j-txt" placeholder="How did today go?">${esc(j?.content || '')}</textarea>
     <div class="wc" id="j-wc">${wc(j?.content)} words</div>
     <div class="acts"><button class="btn btn-accent" id="j-save">Save entry</button><button class="btn btn-ghost" id="j-cancel">${j ? 'Cancel' : 'Close'}</button>${j ? '<button class="btn btn-danger" id="j-del">Delete</button>' : ''}${isToday ? '' : '<button class="btn btn-ghost" id="j-today">Today</button>'}</div>
@@ -587,6 +594,10 @@ function openJournal(entry) {
   $('panel').classList.add('open');
   const txt = $('j-txt'); txt.focus(); txt.setSelectionRange(txt.value.length, txt.value.length);
   txt.oninput = () => $('j-wc').textContent = wc(txt.value) + ' words';
+  $('p-body').querySelectorAll('.j-done .chip').forEach(b => b.onclick = () => {
+    const r = insertLine(txt.value, txt.selectionStart, dayDone[+b.dataset.i].title);
+    txt.value = r.text; txt.focus(); txt.setSelectionRange(r.pos, r.pos); txt.oninput();
+  });
   const save = () => {
     const content = txt.value;
     if (j) { j.content = content; req(`${JAPI}/${j.id}`, 'PATCH', { content }); }
