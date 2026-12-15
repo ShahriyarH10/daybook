@@ -29,13 +29,13 @@ button,input,select,textarea{font:inherit;color:inherit}
 
 /* ── labels ── */
 .lbl{pointer-events:auto;cursor:pointer;user-select:none;white-space:nowrap;transition:opacity .4s,transform .3s;font-weight:500}
-.lbl-core{font-family:Fraunces,serif;font-size:22px;font-weight:500;letter-spacing:.01em;text-shadow:0 1px 8px rgba(0,0,0,.6);transform:translateY(48px)}
-.lbl-hub{font-family:Fraunces,serif;font-size:15px;font-weight:500;padding:4px 12px;border-radius:99px;background:rgba(10,9,14,.55);border:1px solid var(--c);color:var(--c);backdrop-filter:blur(6px);transform:translateY(30px)}
+.lbl-core{font-family:Fraunces,serif;font-size:22px;font-weight:500;letter-spacing:.01em;text-shadow:0 1px 8px rgba(0,0,0,.6);margin-top:48px}
+.lbl-hub{font-family:Fraunces,serif;font-size:15px;font-weight:500;padding:4px 12px;border-radius:99px;background:rgba(10,9,14,.55);border:1px solid var(--c);color:var(--c);backdrop-filter:blur(6px);margin-top:30px}
 .lbl-hub small{opacity:.7;font-family:Inter;font-size:11px;margin-left:6px}
-.lbl-task{font-size:12px;padding:3px 9px;border-radius:7px;background:rgba(10,9,14,.6);border:1px solid rgba(255,255,255,.08);color:var(--ink-s);max-width:200px;overflow:hidden;text-overflow:ellipsis;transform:translateY(20px)}
+.lbl-task{font-size:12px;padding:3px 9px;border-radius:7px;background:rgba(10,9,14,.6);border:1px solid rgba(255,255,255,.08);color:var(--ink-s);max-width:200px;overflow:hidden;text-overflow:ellipsis;margin-top:20px}
 .lbl-task.done{text-decoration:line-through;opacity:.55}
 .lbl-task.late{color:var(--rose);border-color:rgba(232,106,106,.4)}
-.lbl:hover{color:var(--ink);transform:translateY(20px)}
+.lbl:hover{color:var(--ink)}
 .lbl.dim{opacity:.12!important}
 
 /* ── HUD ── */
@@ -426,6 +426,32 @@ function kill(n) {
   nodes.delete(n.id); dead.add(n);
 }
 const dead = new Set();
+
+/* push overlapping labels apart in screen space (nearest node keeps its spot) */
+const BASE_DY = { core: 48, hub: 30, task: 20 };
+function declutter() {
+  const items = [];
+  for (const n of nodes.values()) {
+    const el = n.lbl.element;
+    if (el.style.display === 'none' || +el.style.opacity < 0.15) { el.style.marginTop = ''; continue; }
+    items.push({ n, el, d: camera.position.distanceToSquared(n.group.position), base: BASE_DY[n.kind] || 0 });
+  }
+  for (const it of items) it.el.style.marginTop = it.base + 'px';
+  for (const it of items) { const r = it.el.getBoundingClientRect(); it.x0 = r.left; it.x1 = r.right; it.y0 = r.top; it.y1 = r.bottom; }
+  items.sort((a, b) => (a.n.kind === 'core' ? -1 : 0) - (b.n.kind === 'core' ? -1 : 0) || a.d - b.d);
+  const placed = [];
+  for (const it of items) {
+    let shift = 0, moved = true;
+    for (let guard = 0; moved && guard < 12; guard++) {
+      moved = false;
+      for (const p of placed) {
+        if (it.x0 < p.x1 && it.x1 > p.x0 && it.y0 + shift < p.y1 + 2 && it.y1 + shift > p.y0 - 2) { shift = p.y1 + 2 - it.y0; moved = true; }
+      }
+    }
+    if (shift) it.el.style.marginTop = (it.base + shift) + 'px';
+    it.y0 += shift; it.y1 += shift; placed.push(it);
+  }
+}
 function dispose(n) {
   root.remove(n.group); n.lbl.element.remove();
   const i = pickables.indexOf(n.mesh); if (i >= 0) pickables.splice(i, 1);
@@ -734,7 +760,7 @@ function tick() {
     if (w.life > 0.9) { root.remove(w.m); waves.splice(i, 1); }
   }
 
-  composer.render(); labelR.render(scene, camera);
+  composer.render(); labelR.render(scene, camera); declutter();
   requestAnimationFrame(tick);
 }
 
