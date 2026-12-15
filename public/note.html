@@ -8,15 +8,15 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#0B0A10;--panel:#15131C;--line:rgba(255,255,255,.09);--ink:#F4EFE6;--ink-s:#B9B2A6;--ink-f:#7C766D;--accent:#E8743F;--rose:#E86A6A;--sage:#9DB58C}
+:root{--bg:#0B0A10;--panel:#15131C;--line:rgba(255,255,255,.09);--ink:#F4EFE6;--ink-s:#B9B2A6;--ink-f:#7C766D;--accent:#E8743F;--rose:#E86A6A;--sage:#9DB58C;--ease:cubic-bezier(.2,.8,.2,1)}
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
 button,input,textarea{font:inherit;color:inherit}
 body{display:flex;flex-direction:column}
-header{display:flex;align-items:center;gap:12px;padding:14px 20px;border-bottom:1px solid var(--line)}
-.brand{font-family:Fraunces,serif;font-size:20px;font-weight:700;text-decoration:none;color:var(--ink)}
+header{display:flex;align-items:center;gap:12px;padding:12px 24px;border-bottom:1px solid var(--line)}
+.brand{font-family:Fraunces,serif;font-size:20px;font-weight:600;text-decoration:none;color:var(--ink)}
 .brand span{color:var(--accent)}
 .path{color:var(--ink-f);font-size:14px;display:flex;align-items:center;gap:2px;min-width:0}
 .path input{background:none;border:0;outline:0;color:var(--ink);font-size:14px;width:16ch;border-bottom:1px dashed transparent}
@@ -24,36 +24,38 @@ header{display:flex;align-items:center;gap:12px;padding:14px 20px;border-bottom:
 .grow{flex:1}
 .status{font-size:12px;color:var(--ink-f);white-space:nowrap}
 .status.err{color:var(--rose)}
-.btn{border:1px solid var(--line);background:rgba(255,255,255,.04);cursor:pointer;border-radius:8px;padding:7px 12px;font-size:13px;font-weight:500}
+.btn{border:1px solid var(--line);background:rgba(255,255,255,.04);cursor:pointer;border-radius:10px;padding:8px 12px;font-size:13px;font-weight:500;transition:background-color .15s var(--ease),transform .15s var(--ease)}
+.btn:active{transform:scale(.97)}
+.btn:focus-visible,.menu button:focus-visible,.menu a:focus-visible{outline:2px solid var(--ink-s);outline-offset:2px}
 .btn:hover{background:rgba(255,255,255,.09)}
 .btn-accent{background:var(--accent);border-color:var(--accent);color:#1a0f08;font-weight:600}
 .btn-accent:hover{background:#f08350}
 main{flex:1;display:flex;min-height:0}
-textarea#pad{flex:1;resize:none;border:0;outline:0;background:none;padding:28px max(20px,calc(50% - 380px));font-size:16px;line-height:1.7;tab-size:4}
+textarea#pad{flex:1;resize:none;border:0;outline:0;background:none;padding:32px max(24px,calc(50% - 380px));font-size:16px;line-height:1.7;tab-size:4}
 textarea#pad.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14px}
 textarea#pad[readonly]{color:var(--ink-s)}
-footer{display:flex;gap:16px;padding:8px 20px;border-top:1px solid var(--line);font-size:12px;color:var(--ink-f)}
-.menu{position:absolute;top:56px;right:20px;width:280px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px;display:none;z-index:5;box-shadow:0 12px 32px rgba(0,0,0,.4)}
-.menu.open{display:block}
-.menu button{display:block;width:100%;text-align:left;background:none;border:0;padding:9px 10px;border-radius:8px;cursor:pointer;font-size:14px}
+footer{display:flex;gap:16px;padding:8px 24px;font-variant-numeric:tabular-nums;border-top:1px solid var(--line);font-size:12px;color:var(--ink-f)}
+.menu{position:absolute;top:56px;right:24px;width:280px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:4px;z-index:5;box-shadow:0 12px 32px rgba(0,0,0,.35);opacity:0;visibility:hidden;transform:translateY(-4px);transition:opacity .15s var(--ease),transform .15s var(--ease),visibility .15s}
+.menu.open{opacity:1;visibility:visible;transform:none}
+.menu button{display:block;width:100%;text-align:left;background:none;border:0;padding:8px 12px;border-radius:10px;cursor:pointer;font-size:14px;transition:background-color .15s var(--ease)}
 .menu button:hover{background:rgba(255,255,255,.06)}
 .menu .danger{color:var(--rose)}
-.menu hr{border:0;border-top:1px solid var(--line);margin:6px 0}
-.menu h4{font-size:12px;font-weight:500;color:var(--ink-f);padding:8px 10px 4px}
-.menu .recent a{display:block;padding:6px 10px;color:var(--ink-s);text-decoration:none;font-size:13px;border-radius:6px}
+.menu hr{border:0;border-top:1px solid var(--line);margin:4px 0}
+.menu h4{font-size:12px;font-weight:500;color:var(--ink-f);padding:8px 12px 4px}
+.menu .recent a{display:block;padding:8px 12px;color:var(--ink-s);text-decoration:none;font-size:13px;border-radius:10px}
 .menu .recent a:hover{background:rgba(255,255,255,.06);color:var(--ink)}
 .overlay{position:fixed;inset:0;background:rgba(5,5,8,.7);display:none;align-items:center;justify-content:center;z-index:10;padding:20px}
 .overlay.open{display:flex}
-.dialog{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:22px;width:100%;max-width:360px}
-.dialog h3{font-family:Fraunces,serif;font-size:19px;font-weight:600;margin-bottom:6px}
-.dialog p{color:var(--ink-s);font-size:14px;line-height:1.5;margin-bottom:14px}
-.dialog input{width:100%;padding:10px 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);outline:0;margin-bottom:12px}
+.dialog{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:24px;width:100%;max-width:360px}
+.dialog h3{font-family:Fraunces,serif;font-size:20px;font-weight:600;margin-bottom:8px}
+.dialog p{color:var(--ink-s);font-size:14px;line-height:1.5;margin-bottom:16px}
+.dialog input{width:100%;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);outline:0;margin-bottom:12px}
 .dialog input:focus{border-color:var(--ink-f)}
-.dialog .err{color:var(--rose);font-size:13px;margin:-4px 0 10px;min-height:1em}
+.dialog .err{color:var(--rose);font-size:13px;margin:-4px 0 12px;min-height:1em}
 .dialog .row{display:flex;gap:8px;justify-content:flex-end}
-.toast{position:fixed;bottom:48px;left:50%;transform:translateX(-50%);background:var(--panel);border:1px solid var(--line);padding:9px 14px;border-radius:8px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none}
-.toast.show{opacity:1}
-@media (max-width:600px){header{padding:12px 14px;gap:8px}.path input{width:10ch}textarea#pad{padding:18px 16px}.status{display:none}}
+.toast{position:fixed;bottom:48px;left:50%;transform:translate(-50%,4px);background:var(--panel);border:1px solid var(--line);padding:8px 16px;border-radius:10px;font-size:13px;opacity:0;transition:opacity .2s var(--ease),transform .2s var(--ease);pointer-events:none}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+@media (max-width:600px){header{padding:12px 16px;gap:8px}.path input{width:10ch}textarea#pad{padding:20px 16px}.status{display:none}}
 </style>
 </head>
 <body>
