@@ -3,159 +3,316 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>Note · Daybook</title>
-<script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js"></script>
+<title>Doc · Daybook</title>
 <link rel="icon" href="/favicon.ico">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400&family=Lora:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#0B0A10;--panel:#15131C;--line:rgba(255,255,255,.09);--ink:#F4EFE6;--ink-s:#B9B2A6;--ink-f:#7C766D;--accent:#E8743F;--rose:#E86A6A;--sage:#9DB58C;--ease:cubic-bezier(.2,.8,.2,1)}
+:root{--bg:#0B0A10;--desk:#121118;--panel:#17151E;--line:rgba(255,255,255,.09);--ink:#F4EFE6;--ink-s:#B9B2A6;--ink-f:#7C766D;--accent:#E8743F;--rose:#E86A6A;--ease:cubic-bezier(.2,.8,.2,1);
+  --paper:#FBF8F3;--paper-ink:#24211C;--paper-s:#5E5850;--paper-line:rgba(36,33,28,.14)}
+body.dark-page{--paper:#1C1A22;--paper-ink:#ECE6DC;--paper-s:#A39C91;--paper-line:rgba(255,255,255,.12)}
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
-button,input,textarea{font:inherit;color:inherit}
-body{display:flex;flex-direction:column}
-header{display:flex;align-items:center;gap:12px;padding:12px 24px;border-bottom:1px solid var(--line)}
+button,input,select,textarea{font:inherit;color:inherit}
+body{display:flex;flex-direction:column;overflow:hidden}
+svg.i{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+
+/* ── top bar ── */
+.top{display:flex;align-items:center;gap:12px;padding:8px 16px;border-bottom:1px solid var(--line)}
 .brand{font-family:Fraunces,serif;font-size:20px;font-weight:600;text-decoration:none;color:var(--ink)}
 .brand span{color:var(--accent)}
-.path{color:var(--ink-f);font-size:14px;display:flex;align-items:center;gap:2px;min-width:0}
-.path input{background:none;border:0;outline:0;color:var(--ink);font-size:14px;width:16ch;border-bottom:1px dashed transparent}
-.path input:focus{border-bottom-color:var(--ink-f)}
+.titles{display:flex;flex-direction:column;min-width:0}
+.path{color:var(--ink-f);font-size:13px;display:flex;align-items:center}
+.path input{background:none;border:0;outline:0;color:var(--ink);font-size:15px;font-weight:500;width:22ch;max-width:100%;border-radius:6px;padding:2px 4px;margin-left:-4px}
+.path input:hover{background:rgba(255,255,255,.05)}.path input:focus{background:rgba(255,255,255,.08)}
+.status{font-size:12px;color:var(--ink-f);white-space:nowrap}.status.err{color:var(--rose)}
 .grow{flex:1}
-.status{font-size:12px;color:var(--ink-f);white-space:nowrap}
-.status.err{color:var(--rose)}
-.btn{border:1px solid var(--line);background:rgba(255,255,255,.04);cursor:pointer;border-radius:10px;padding:8px 12px;font-size:13px;font-weight:500;transition:background-color .15s var(--ease),transform .15s var(--ease)}
-.btn:active{transform:scale(.97)}
-.btn:focus-visible,.menu button:focus-visible,.menu a:focus-visible{outline:2px solid var(--ink-s);outline-offset:2px}
-.btn:hover{background:rgba(255,255,255,.09)}
-.btn-accent{background:var(--accent);border-color:var(--accent);color:#1a0f08;font-weight:600}
-.btn-accent:hover{background:#f08350}
-main{flex:1;display:flex;min-height:0}
-textarea#pad{flex:1;resize:none;border:0;outline:0;background:none;padding:32px max(24px,calc(50% - 380px));font-size:16px;line-height:1.7;tab-size:4}
-textarea#pad.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14px}
-textarea#pad[readonly]{color:var(--ink-s)}
-footer{display:flex;gap:16px;padding:8px 24px;font-variant-numeric:tabular-nums;border-top:1px solid var(--line);font-size:12px;color:var(--ink-f)}
-.menu{position:absolute;top:56px;right:24px;width:280px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:4px;z-index:5;box-shadow:0 12px 32px rgba(0,0,0,.35);opacity:0;visibility:hidden;transform:translateY(-4px);transition:opacity .15s var(--ease),transform .15s var(--ease),visibility .15s}
-.menu.open{opacity:1;visibility:visible;transform:none}
-.menu button{display:block;width:100%;text-align:left;background:none;border:0;padding:8px 12px;border-radius:10px;cursor:pointer;font-size:14px;transition:background-color .15s var(--ease)}
-.menu button:hover{background:rgba(255,255,255,.06)}
+.btn{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:rgba(255,255,255,.04);cursor:pointer;border-radius:10px;padding:8px 12px;font-size:13px;font-weight:500;white-space:nowrap;transition:background-color .15s var(--ease),transform .15s var(--ease)}
+.btn:hover{background:rgba(255,255,255,.09)}.btn:active{transform:scale(.97)}
+.btn-accent{background:var(--accent);border-color:var(--accent);color:#1a0f08;font-weight:600}.btn-accent:hover{background:#F08350}
+.btn:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:2px solid var(--ink-s);outline-offset:2px}
+
+/* ── toolbar ── */
+.toolbar{display:flex;align-items:center;gap:2px;padding:4px 12px;border-bottom:1px solid var(--line);background:var(--bg);overflow-x:auto;scrollbar-width:none}
+.toolbar::-webkit-scrollbar{display:none}
+.tb{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-width:32px;height:32px;padding:0 8px;border:0;background:none;border-radius:8px;cursor:pointer;color:var(--ink-s);font-size:13px;transition:background-color .12s var(--ease),color .12s var(--ease);flex-shrink:0}
+.tb:hover{background:rgba(255,255,255,.07);color:var(--ink)}
+.tb.on{background:rgba(232,116,63,.16);color:var(--ink)}
+.tb:disabled{opacity:.35;cursor:default;background:none}
+.tb .sw{display:block;width:16px;height:3px;border-radius:1px;margin-top:-2px}
+.tb.stack{flex-direction:column;gap:2px}
+.sep{width:1px;height:20px;background:var(--line);margin:0 6px;flex-shrink:0}
+.sel{height:32px;border:0;background:none;border-radius:8px;padding:0 8px;cursor:pointer;color:var(--ink-s);font-size:13px;flex-shrink:0;color-scheme:dark}
+.sel:hover{background:rgba(255,255,255,.07);color:var(--ink)}
+.size{display:flex;align-items:center;flex-shrink:0}
+.size input{width:40px;height:28px;text-align:center;border:1px solid var(--line);background:none;border-radius:6px;font-size:13px;outline:0;font-variant-numeric:tabular-nums}
+.size .tb{min-width:24px;padding:0 4px}
+
+/* ── workspace ── */
+.work{flex:1;display:flex;min-height:0;background:var(--desk)}
+.outline{width:240px;flex-shrink:0;padding:24px 12px 24px 16px;overflow:auto;border-right:1px solid var(--line)}
+.outline h4{font-size:12px;font-weight:500;color:var(--ink-f);padding:0 8px 8px}
+.outline a{display:block;padding:4px 8px;border-radius:6px;font-size:13px;color:var(--ink-s);text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.outline a:hover{background:rgba(255,255,255,.06);color:var(--ink)}
+.outline a.h2{padding-left:20px}.outline a.h3{padding-left:32px;font-size:12px}.outline a.h4{padding-left:44px;font-size:12px}
+.outline .empty{font-size:12px;color:var(--ink-f);padding:0 8px;line-height:1.5}
+body.no-outline .outline{display:none}
+.scroller{flex:1;overflow:auto;position:relative}
+.page{width:816px;max-width:calc(100% - 48px);min-height:1056px;margin:32px auto 64px;background:var(--paper);color:var(--paper-ink);border-radius:4px;box-shadow:0 1px 3px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.25);padding:72px 88px;transition:background-color .2s var(--ease)}
+body.full-width .page{width:auto;max-width:none;margin:0;min-height:100%;border-radius:0;box-shadow:none;padding:48px max(48px,calc(50% - 440px))}
+
+/* ── document typography ── */
+.ProseMirror{outline:0;font-family:Lora,Georgia,serif;font-size:16px;line-height:1.65;min-height:800px;word-wrap:break-word;white-space:pre-wrap}
+.ProseMirror>*+*{margin-top:.75em}
+.ProseMirror h1,.ProseMirror h2,.ProseMirror h3,.ProseMirror h4{font-family:Fraunces,serif;font-weight:600;line-height:1.25;margin-top:1.4em}
+.ProseMirror h1{font-size:32px}.ProseMirror h2{font-size:24px}.ProseMirror h3{font-size:19px}.ProseMirror h4{font-size:16px;color:var(--paper-s)}
+.ProseMirror>:first-child{margin-top:0}
+.ProseMirror ul,.ProseMirror ol{padding-left:1.5em}
+.ProseMirror li>p{margin:0}.ProseMirror li+li{margin-top:.25em}
+.ProseMirror ul[data-type=taskList]{list-style:none;padding-left:.25em}
+.ProseMirror ul[data-type=taskList] li{display:flex;gap:8px;align-items:flex-start}
+.ProseMirror ul[data-type=taskList] li>label{margin-top:.3em;flex-shrink:0}
+.ProseMirror ul[data-type=taskList] li>div{flex:1}
+.ProseMirror ul[data-type=taskList] li[data-checked=true]>div{color:var(--paper-s);text-decoration:line-through}
+.ProseMirror input[type=checkbox]{accent-color:var(--accent);width:15px;height:15px;cursor:pointer}
+.ProseMirror a{color:#B5541F;text-underline-offset:3px}
+body.dark-page .ProseMirror a{color:var(--accent)}
+.ProseMirror blockquote{border-left:3px solid var(--paper-line);padding-left:16px;color:var(--paper-s)}
+.ProseMirror code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.86em;background:rgba(127,118,105,.14);padding:2px 4px;border-radius:4px}
+.ProseMirror pre{background:#1E1C24;color:#ECE6DC;border-radius:8px;padding:12px 16px;overflow:auto;white-space:pre}
+.ProseMirror pre code{background:none;padding:0;font-size:13px}
+.ProseMirror hr{border:0;border-top:1px solid var(--paper-line);margin:2em 0}
+.ProseMirror hr.ProseMirror-selectednode{border-top-color:var(--accent)}
+.ProseMirror img{max-width:100%;height:auto;border-radius:4px;display:block}
+.ProseMirror img.ProseMirror-selectednode{outline:2px solid var(--accent);outline-offset:2px}
+.ProseMirror mark{border-radius:2px;padding:0 1px;color:inherit}
+.ProseMirror table{border-collapse:collapse;table-layout:fixed;width:100%;margin:1em 0;overflow:hidden}
+.ProseMirror td,.ProseMirror th{border:1px solid var(--paper-line);padding:6px 8px;vertical-align:top;position:relative;min-width:48px}
+.ProseMirror td>p,.ProseMirror th>p{margin:0}
+.ProseMirror th{background:rgba(127,118,105,.1);font-weight:600;text-align:left}
+.ProseMirror .selectedCell:after{content:"";position:absolute;inset:0;background:rgba(232,116,63,.15);pointer-events:none}
+.ProseMirror .column-resize-handle{position:absolute;right:-2px;top:0;bottom:-2px;width:4px;background:var(--accent);pointer-events:none}
+.ProseMirror.resize-cursor{cursor:col-resize}
+.ProseMirror p.is-editor-empty:first-child::before{content:attr(data-placeholder);float:left;height:0;pointer-events:none;color:var(--paper-s);opacity:.7}
+body.viewing .page{outline:2px dashed var(--accent);outline-offset:8px}
+
+/* ── floating table bar ── */
+.tablebar{position:sticky;top:8px;z-index:3;display:none;width:max-content;max-width:calc(100% - 24px);overflow-x:auto;margin:8px auto -48px;gap:2px;padding:4px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.tablebar.open{display:flex}
+.tablebar .tb{height:28px;font-size:12px}
+
+/* ── footer ── */
+footer{display:flex;gap:16px;padding:6px 16px;border-top:1px solid var(--line);font-size:12px;color:var(--ink-f);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden}
+
+/* ── popovers / menus ── */
+.pop{position:fixed;z-index:20;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:4px;box-shadow:0 12px 32px rgba(0,0,0,.4);opacity:0;visibility:hidden;transform:translateY(-4px);transition:opacity .15s var(--ease),transform .15s var(--ease),visibility .15s}
+.pop.open{opacity:1;visibility:visible;transform:none}
+.menu{width:264px;max-height:calc(100vh - 80px);overflow:auto}
+.menu button,.menu a.it{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:none;border:0;padding:8px 12px;border-radius:8px;cursor:pointer;font-size:14px;color:var(--ink);text-decoration:none;transition:background-color .12s var(--ease)}
+.menu button:hover,.menu a.it:hover{background:rgba(255,255,255,.06)}
+.menu button svg.i{color:var(--ink-f)}
+.menu .kbd{margin-left:auto;font-size:11px;color:var(--ink-f);font-family:"JetBrains Mono",monospace}
 .menu .danger{color:var(--rose)}
 .menu hr{border:0;border-top:1px solid var(--line);margin:4px 0}
 .menu h4{font-size:12px;font-weight:500;color:var(--ink-f);padding:8px 12px 4px}
-.menu .recent a{display:block;padding:8px 12px;color:var(--ink-s);text-decoration:none;font-size:13px;border-radius:10px}
-.menu .recent a:hover{background:rgba(255,255,255,.06);color:var(--ink)}
-.overlay{position:fixed;inset:0;background:rgba(5,5,8,.7);display:none;align-items:center;justify-content:center;z-index:10;padding:20px}
+.menu .check::after{content:"";margin-left:auto;width:6px;height:6px;border-radius:50%;background:transparent}
+.menu .check.on::after{background:var(--accent)}
+.palette{padding:8px;width:212px}
+.palette .grid{display:grid;grid-template-columns:repeat(8,20px);gap:4px}
+.palette .grid button{width:20px;height:20px;border-radius:4px;border:1px solid rgba(255,255,255,.12);cursor:pointer}
+.palette .row{display:flex;gap:8px;margin-top:8px;align-items:center}
+.palette .row button{flex:1;padding:4px 8px;font-size:12px}
+.palette input[type=color]{width:28px;height:28px;border:0;background:none;cursor:pointer;padding:0}
+
+/* ── find bar ── */
+.find{position:absolute;top:12px;right:24px;z-index:4;display:none;gap:8px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px;box-shadow:0 12px 32px rgba(0,0,0,.35)}
+.find.open{display:flex}
+.find input{width:160px;padding:4px 8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);outline:0;font-size:13px}
+.find input:focus{border-color:var(--ink-f)}
+.find .n{font-size:12px;color:var(--ink-f);min-width:56px;font-variant-numeric:tabular-nums}
+.find .btn{padding:4px 8px;font-size:12px}
+
+/* ── history drawer ── */
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(380px,100%);background:var(--panel);border-left:1px solid var(--line);z-index:15;display:flex;flex-direction:column;transform:translateX(16px);opacity:0;visibility:hidden;transition:transform .25s var(--ease),opacity .25s var(--ease),visibility .25s}
+.drawer.open{transform:none;opacity:1;visibility:visible}
+.drawer .hd{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.drawer h3{font-family:Fraunces,serif;font-size:20px;font-weight:600;flex:1}
+.drawer .list{flex:1;overflow:auto;padding:8px}
+.ver{display:block;width:100%;text-align:left;background:none;border:1px solid transparent;border-radius:10px;padding:8px 12px;cursor:pointer;margin-bottom:4px;transition:background-color .15s var(--ease)}
+.ver:hover,.ver.cur{background:rgba(255,255,255,.06)}.ver.cur{border-color:var(--line)}
+.ver b{display:block;font-size:13px;font-weight:500}
+.ver span{display:block;font-size:12px;color:var(--ink-f);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.drawer .foot{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8px;justify-content:flex-end}
+.drawer .empty{padding:16px;color:var(--ink-f);font-size:14px;line-height:1.5}
+
+/* ── dialog / toast ── */
+.overlay{position:fixed;inset:0;background:rgba(5,5,8,.7);display:none;align-items:center;justify-content:center;z-index:30;padding:20px}
 .overlay.open{display:flex}
-.dialog{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:24px;width:100%;max-width:360px}
+.dialog{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:24px;width:100%;max-width:400px}
 .dialog h3{font-family:Fraunces,serif;font-size:20px;font-weight:600;margin-bottom:8px}
 .dialog p{color:var(--ink-s);font-size:14px;line-height:1.5;margin-bottom:16px}
 .dialog input{width:100%;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);outline:0;margin-bottom:12px}
 .dialog input:focus{border-color:var(--ink-f)}
 .dialog .err{color:var(--rose);font-size:13px;margin:-4px 0 12px;min-height:1em}
 .dialog .row{display:flex;gap:8px;justify-content:flex-end}
-.toast{position:fixed;bottom:48px;left:50%;transform:translate(-50%,4px);background:var(--panel);border:1px solid var(--line);padding:8px 16px;border-radius:10px;font-size:13px;opacity:0;transition:opacity .2s var(--ease),transform .2s var(--ease);pointer-events:none}
+.keys{display:grid;grid-template-columns:1fr auto;gap:6px 16px;font-size:13px;color:var(--ink-s);margin-bottom:16px;max-height:60vh;overflow:auto}
+.keys kbd{font-family:"JetBrains Mono",monospace;font-size:11px;color:var(--ink);background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:4px;padding:1px 6px;justify-self:end}
+.toast{position:fixed;bottom:48px;left:50%;transform:translate(-50%,4px);background:var(--panel);border:1px solid var(--line);padding:8px 16px;border-radius:10px;font-size:13px;opacity:0;transition:opacity .2s var(--ease),transform .2s var(--ease);pointer-events:none;z-index:40}
 .toast.show{opacity:1;transform:translate(-50%,0)}
-@media (max-width:600px){header{padding:12px 16px;gap:8px}.path input{width:10ch}textarea#pad{padding:20px 16px}.status{display:none}}
+.loading{position:fixed;inset:0;display:grid;place-items:center;background:var(--bg);z-index:50;font-family:Fraunces,serif;font-size:24px;color:var(--ink-s);transition:opacity .3s var(--ease)}
+.loading.gone{opacity:0;pointer-events:none}
+.loading span{color:var(--accent)}
 
-/* ── modes ── */
-.seg{display:flex;border:1px solid var(--line);border-radius:10px;padding:2px;gap:2px}
-.seg button{background:none;border:0;border-radius:8px;padding:4px 10px;font-size:13px;color:var(--ink-f);cursor:pointer;transition:background-color .15s var(--ease),color .15s var(--ease)}
-.seg button:hover{color:var(--ink)}
-.seg button[aria-pressed=true]{background:rgba(255,255,255,.08);color:var(--ink)}
-main{position:relative}
-#preview{flex:1;overflow:auto;padding:32px max(24px,calc(50% - 380px));line-height:1.7;font-size:16px;display:none}
-main.split #preview,main.preview #preview{display:block}
-main.preview #pad{display:none}
-main.split #pad,main.split #preview{flex:1 1 50%;padding:32px 32px}
-main.split #preview{border-left:1px solid var(--line)}
-#preview>*:first-child{margin-top:0}
-#preview h1,#preview h2,#preview h3{font-family:Fraunces,serif;font-weight:600;line-height:1.25;margin:1.4em 0 .5em}
-#preview h1{font-size:28px}#preview h2{font-size:22px}#preview h3{font-size:18px}
-#preview p,#preview ul,#preview ol,#preview pre,#preview blockquote,#preview table{margin:0 0 1em}
-#preview ul,#preview ol{padding-left:1.4em}
-#preview li:has(>input[type=checkbox]){list-style:none;margin-left:-1.4em}
-#preview input[type=checkbox]{accent-color:var(--accent);margin-right:8px;cursor:pointer;vertical-align:-1px}
-#preview a{color:var(--accent);text-underline-offset:3px}
-#preview code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.88em;background:rgba(255,255,255,.06);padding:2px 4px;border-radius:4px}
-#preview pre{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 16px;overflow:auto}
-#preview pre code{background:none;padding:0}
-#preview blockquote{border-left:2px solid var(--line);padding-left:16px;color:var(--ink-s)}
-#preview hr{border:0;border-top:1px solid var(--line);margin:2em 0}
-#preview table{border-collapse:collapse}#preview th,#preview td{border:1px solid var(--line);padding:4px 12px;text-align:left}
-#preview img{max-width:100%;border-radius:8px}
-/* ── find bar ── */
-.find{position:absolute;top:12px;right:24px;z-index:4;display:none;gap:8px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px;box-shadow:0 12px 32px rgba(0,0,0,.35)}
-.find.open{display:flex}
-.find input{width:160px;padding:4px 8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);outline:0;font-size:13px}
-.find input:focus{border-color:var(--ink-f)}
-.find .n{font-size:12px;color:var(--ink-f);min-width:48px;font-variant-numeric:tabular-nums}
-.find .btn{padding:4px 8px;font-size:12px}
-/* ── history drawer ── */
-.drawer{position:fixed;top:0;right:0;bottom:0;width:min(380px,100%);background:var(--panel);border-left:1px solid var(--line);z-index:8;display:flex;flex-direction:column;transform:translateX(16px);opacity:0;visibility:hidden;transition:transform .25s var(--ease),opacity .25s var(--ease),visibility .25s}
-.drawer.open{transform:none;opacity:1;visibility:visible}
-.drawer header{border-bottom:1px solid var(--line)}
-.drawer h3{font-family:Fraunces,serif;font-size:20px;font-weight:600;flex:1}
-.drawer .list{flex:1;overflow:auto;padding:8px}
-.ver{display:block;width:100%;text-align:left;background:none;border:1px solid transparent;border-radius:10px;padding:8px 12px;cursor:pointer;margin-bottom:4px;transition:background-color .15s var(--ease)}
-.ver:hover,.ver.sel{background:rgba(255,255,255,.06)}
-.ver.sel{border-color:var(--line)}
-.ver b{display:block;font-size:13px;font-weight:500}
-.ver span{display:block;font-size:12px;color:var(--ink-f);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
-.drawer .foot{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8px;justify-content:flex-end}
-.drawer .empty{padding:16px;color:var(--ink-f);font-size:14px;line-height:1.5}
-body.viewing #pad{color:var(--ink-s)}
-@media print{header,footer,.menu,.find,.drawer,.toast,#pad{display:none!important}#preview{display:block!important;color:#111;padding:0}body{background:#fff}}
-@media (max-width:600px){main.split{flex-direction:column}main.split #preview{border-left:0;border-top:1px solid var(--line)}.seg button{padding:4px 8px}.find{left:16px;right:16px;flex-wrap:wrap}}
+/* ── read-only ── */
+body.readonly .toolbar,body.readonly #b-share,body.readonly #b-new,body.readonly .owner-only,body.readonly .path .hide-sm{display:none!important}
+
+@media (max-width:1000px){.outline{display:none}}
+@media (max-width:700px){
+  .top{padding:8px 12px;gap:8px}.path input{width:12ch}.status,.hide-sm{display:none}
+  .page{max-width:none;margin:0;border-radius:0;box-shadow:none;padding:24px 20px;min-height:100%}
+  .ProseMirror{min-height:60vh}
+  .find{left:12px;right:12px;flex-wrap:wrap}
+}
+@media print{
+  @page{margin:18mm 20mm}
+  body{display:block;overflow:visible;background:#fff}
+  .top,.toolbar,.outline,footer,.pop,.find,.drawer,.toast,.tablebar,.overlay,.loading{display:none!important}
+  .work,.scroller{display:block;overflow:visible;background:#fff}
+  .page{width:auto;max-width:none;margin:0;padding:0;box-shadow:none;min-height:0;--paper:#fff;--paper-ink:#111;--paper-s:#555;--paper-line:rgba(0,0,0,.2)}
+  .ProseMirror{min-height:0}
+  .ProseMirror pre{background:#f3f1ed;color:#111}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
-<header>
+<div class="loading" id="loading">Day<span>book</span></div>
+
+<header class="top">
   <a class="brand" href="/">Day<span>book</span></a>
-  <div class="path">/n/<input id="slug" spellcheck="false" autocomplete="off" aria-label="Note name"></div>
-  <div class="grow"></div>
-  <span class="status" id="status"></span>
-  <div class="seg" id="modes" role="group" aria-label="View"><button data-mode="edit" title="Edit (⌘E)">Edit</button><button data-mode="split" title="Split (⌘E)">Split</button><button data-mode="preview" title="Preview (⌘E)">Preview</button></div>
-  <button class="btn" id="b-new" title="New note">New</button>
-  <button class="btn" id="b-menu" aria-haspopup="true">Options</button>
-</header>
-<div class="menu" id="menu">
-  <button id="m-share">Copy read-only link</button>
-  <button id="m-link">Copy edit link</button>
-  <button id="m-pw">Set password</button>
-  <button id="m-mono">Monospace font</button>
-  <button id="m-hist">Version history</button>
-  <button id="m-find">Find and replace</button>
-  <hr>
-  <button id="m-dl">Download as .txt</button>
-  <button id="m-md">Download as .md</button>
-  <button id="m-print">Print or save as PDF</button>
-  <hr>
-  <button id="m-del" class="danger">Delete note</button>
-  <div id="recent-wrap" hidden><hr><h4>Recent notes</h4><div class="recent" id="recent"></div></div>
-</div>
-<main id="main">
-  <div class="find" id="find">
-    <input id="f-q" placeholder="Find" aria-label="Find"><input id="f-r" placeholder="Replace" aria-label="Replace">
-    <span class="n" id="f-n"></span>
-    <button class="btn" id="f-prev" title="Previous (⇧Enter)">↑</button><button class="btn" id="f-next" title="Next (Enter)">↓</button>
-    <button class="btn" id="f-one">Replace</button><button class="btn" id="f-all">All</button><button class="btn" id="f-x" aria-label="Close find">Esc</button>
+  <div class="titles">
+    <div class="path"><span class="hide-sm">/n/</span><input id="slug" spellcheck="false" autocomplete="off" aria-label="Document address" title="Change to open or copy to another address"></div>
   </div>
-  <textarea id="pad" spellcheck="true" placeholder="Start typing. Everything saves on its own. Markdown works too: # heading, - [ ] task, **bold**" autofocus></textarea>
-  <div id="preview"></div>
-</main>
+  <span class="status" id="status"></span>
+  <div class="grow"></div>
+  <button class="btn" id="b-new" title="New document"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span class="hide-sm">New</span></button>
+  <button class="btn btn-accent" id="b-share"><svg class="i" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>Share</button>
+  <button class="btn" id="b-menu" aria-haspopup="true" aria-label="More options"><svg class="i" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button>
+</header>
+
+<div class="toolbar" id="toolbar" role="toolbar" aria-label="Formatting">
+  <button class="tb" data-cmd="undo" title="Undo (⌘Z)" aria-label="Undo"><svg class="i" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
+  <button class="tb" data-cmd="redo" title="Redo (⇧⌘Z)" aria-label="Redo"><svg class="i" viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button>
+  <button class="tb" data-cmd="print" title="Print (⌘P)" aria-label="Print"><svg class="i" viewBox="0 0 24 24"><path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v8H6z"/></svg></button>
+  <span class="sep"></span>
+  <select class="sel" id="t-style" title="Text style" aria-label="Text style">
+    <option value="p">Normal text</option><option value="h1">Title</option><option value="h2">Heading 1</option><option value="h3">Heading 2</option><option value="h4">Heading 3</option>
+  </select>
+  <select class="sel" id="t-font" title="Font" aria-label="Font">
+    <option value="">Lora</option><option value="Inter">Inter</option><option value="Fraunces">Fraunces</option><option value="Georgia">Georgia</option><option value="Arial">Arial</option><option value="Times New Roman">Times New Roman</option><option value="JetBrains Mono">JetBrains Mono</option>
+  </select>
+  <span class="sep"></span>
+  <div class="size" title="Font size">
+    <button class="tb" data-cmd="sizeDown" aria-label="Decrease font size"><svg class="i" viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+    <input id="t-size" inputmode="numeric" aria-label="Font size" value="16">
+    <button class="tb" data-cmd="sizeUp" aria-label="Increase font size"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+  </div>
+  <span class="sep"></span>
+  <button class="tb" data-cmd="bold" title="Bold (⌘B)" aria-label="Bold"><svg class="i" viewBox="0 0 24 24"><path d="M7 5h6a3.5 3.5 0 0 1 0 7H7zM7 12h7a3.5 3.5 0 0 1 0 7H7z"/></svg></button>
+  <button class="tb" data-cmd="italic" title="Italic (⌘I)" aria-label="Italic"><svg class="i" viewBox="0 0 24 24"><path d="M19 4h-9M14 20H5M15 4 9 20"/></svg></button>
+  <button class="tb" data-cmd="underline" title="Underline (⌘U)" aria-label="Underline"><svg class="i" viewBox="0 0 24 24"><path d="M6 4v6a6 6 0 0 0 12 0V4M4 20h16"/></svg></button>
+  <button class="tb" data-cmd="strike" title="Strikethrough (⇧⌘S)" aria-label="Strikethrough"><svg class="i" viewBox="0 0 24 24"><path d="M16 4H9a3 3 0 0 0-2.8 4M14 12a4 4 0 0 1 0 8H6M4 12h16"/></svg></button>
+  <button class="tb stack" data-pop="color" title="Text color" aria-label="Text color"><svg class="i" viewBox="0 0 24 24"><path d="m6 16 6-12 6 12M8.5 11h7"/></svg><span class="sw" id="sw-color" style="background:var(--ink)"></span></button>
+  <button class="tb stack" data-pop="highlight" title="Highlight" aria-label="Highlight color"><svg class="i" viewBox="0 0 24 24"><path d="m9 11-6 6v3h9l3-3M22 12l-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/></svg><span class="sw" id="sw-hl" style="background:#F6E27A"></span></button>
+  <span class="sep"></span>
+  <button class="tb" data-cmd="link" title="Link (⌘K)" aria-label="Link"><svg class="i" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg></button>
+  <button class="tb" data-cmd="image" title="Insert image (or paste / drop one)" aria-label="Insert image"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg></button>
+  <button class="tb" data-cmd="table" title="Insert table" aria-label="Insert table"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></svg></button>
+  <span class="sep"></span>
+  <button class="tb" data-cmd="left" title="Align left (⇧⌘L)" aria-label="Align left"><svg class="i" viewBox="0 0 24 24"><path d="M3 6h18M3 12h12M3 18h16"/></svg></button>
+  <button class="tb" data-cmd="center" title="Align center (⇧⌘E)" aria-label="Align center"><svg class="i" viewBox="0 0 24 24"><path d="M3 6h18M6 12h12M4 18h16"/></svg></button>
+  <button class="tb" data-cmd="right" title="Align right (⇧⌘R)" aria-label="Align right"><svg class="i" viewBox="0 0 24 24"><path d="M3 6h18M9 12h12M5 18h16"/></svg></button>
+  <button class="tb" data-cmd="justify" title="Justify (⇧⌘J)" aria-label="Justify"><svg class="i" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+  <span class="sep"></span>
+  <button class="tb" data-cmd="task" title="Checklist (⇧⌘9)" aria-label="Checklist"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="5" width="6" height="6" rx="1"/><path d="m3 17 2 2 4-4M13 6h8M13 12h8M13 18h8"/></svg></button>
+  <button class="tb" data-cmd="bullet" title="Bulleted list (⇧⌘8)" aria-label="Bulleted list"><svg class="i" viewBox="0 0 24 24"><path d="M9 6h12M9 12h12M9 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg></button>
+  <button class="tb" data-cmd="ordered" title="Numbered list (⇧⌘7)" aria-label="Numbered list"><svg class="i" viewBox="0 0 24 24"><path d="M10 6h11M10 12h11M10 18h11M4 6h1v4M4 10h2M6 18H4c0-1 2-2 2-3s-1-1.5-2-1"/></svg></button>
+  <button class="tb" data-cmd="outdent" title="Decrease indent (⇧Tab)" aria-label="Decrease indent"><svg class="i" viewBox="0 0 24 24"><path d="M21 6H11M21 12H11M21 18H11M7 8l-4 4 4 4"/></svg></button>
+  <button class="tb" data-cmd="indent" title="Increase indent (Tab)" aria-label="Increase indent"><svg class="i" viewBox="0 0 24 24"><path d="M21 6H11M21 12H11M21 18H11M3 8l4 4-4 4"/></svg></button>
+  <span class="sep"></span>
+  <button class="tb" data-cmd="quote" title="Quote (⇧⌘B)" aria-label="Quote"><svg class="i" viewBox="0 0 24 24"><path d="M3 21c3 0 7-1 7-8V5H3v7h4c0 3-1 5-4 5zM14 21c3 0 7-1 7-8V5h-7v7h4c0 3-1 5-4 5z"/></svg></button>
+  <button class="tb" data-cmd="code" title="Code block (⌥⌘C)" aria-label="Code block"><svg class="i" viewBox="0 0 24 24"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></svg></button>
+  <button class="tb" data-cmd="hr" title="Horizontal line" aria-label="Horizontal line"><svg class="i" viewBox="0 0 24 24"><path d="M3 12h18"/></svg></button>
+  <button class="tb" data-cmd="sup" title="Superscript (⌘.)" aria-label="Superscript"><svg class="i" viewBox="0 0 24 24"><path d="m4 19 8-8M12 19l-8-8M20 12h-4c0-1.5.4-2 1.5-2.5S20 8.3 20 7a2 2 0 0 0-4-.5"/></svg></button>
+  <button class="tb" data-cmd="sub" title="Subscript (⌘,)" aria-label="Subscript"><svg class="i" viewBox="0 0 24 24"><path d="m4 5 8 8M12 5l-8 8M20 19h-4c0-1.5.4-2 1.5-2.5S20 15.3 20 14a2 2 0 0 0-4-.5"/></svg></button>
+  <button class="tb" data-cmd="clear" title="Clear formatting (⌘\)" aria-label="Clear formatting"><svg class="i" viewBox="0 0 24 24"><path d="M4 7V4h16v3M9 20h6M12 4v16M3 3l18 18"/></svg></button>
+</div>
+
+<div class="work">
+  <nav class="outline" id="outline" aria-label="Document outline"><h4>Outline</h4><div id="ol-list"></div></nav>
+  <div class="scroller" id="scroller">
+    <div class="tablebar" id="tablebar" role="toolbar" aria-label="Table">
+      <button class="tb" data-cmd="rowBefore">Row above</button><button class="tb" data-cmd="rowAfter">Row below</button>
+      <button class="tb" data-cmd="colBefore">Column left</button><button class="tb" data-cmd="colAfter">Column right</button>
+      <span class="sep"></span>
+      <button class="tb" data-cmd="merge">Merge</button><button class="tb" data-cmd="split">Split</button><button class="tb" data-cmd="headerRow">Header row</button>
+      <span class="sep"></span>
+      <button class="tb" data-cmd="delRow">Delete row</button><button class="tb" data-cmd="delCol">Delete column</button><button class="tb" data-cmd="delTable" style="color:var(--rose)">Delete table</button>
+    </div>
+    <div class="find" id="find">
+      <input id="f-q" placeholder="Find" aria-label="Find"><input id="f-r" placeholder="Replace with" aria-label="Replace with">
+      <span class="n" id="f-n"></span>
+      <button class="btn" id="f-prev" title="Previous (⇧Enter)" aria-label="Previous match">↑</button><button class="btn" id="f-next" title="Next (Enter)" aria-label="Next match">↓</button>
+      <button class="btn" id="f-one">Replace</button><button class="btn" id="f-all">All</button><button class="btn" id="f-x" aria-label="Close find">Esc</button>
+    </div>
+    <article class="page" id="page"></article>
+  </div>
+</div>
+
+<footer><span id="count"></span><span id="cursor"></span><span class="grow"></span><span id="updated"></span></footer>
+
+<div class="pop menu" id="menu">
+  <button id="m-share"><svg class="i" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>Copy read-only link</button>
+  <button id="m-link"><svg class="i" viewBox="0 0 24 24"><path d="M12 20h9M16.4 3.6a2 2 0 0 1 2.9 2.9L7 18.8l-4 1 1-4Z"/></svg>Copy edit link</button>
+  <button id="m-pw"><svg class="i" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Set password</span></button>
+  <hr>
+  <button id="m-hist"><svg class="i" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg>Version history</button>
+  <button id="m-find"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Find and replace<span class="kbd">⌘H</span></button>
+  <button id="m-outline" class="check"><svg class="i" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>Show outline</button>
+  <button id="m-width" class="check"><svg class="i" viewBox="0 0 24 24"><path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"/></svg>Full width</button>
+  <button id="m-dark" class="check"><svg class="i" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/></svg>Dark page</button>
+  <hr>
+  <h4>Download</h4>
+  <button id="m-word"><svg class="i" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>Word (.doc)</button>
+  <button id="m-pdf"><svg class="i" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>PDF (print)</button>
+  <button id="m-html"><svg class="i" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>Web page (.html)</button>
+  <button id="m-md"><svg class="i" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>Markdown (.md)</button>
+  <button id="m-txt"><svg class="i" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>Plain text (.txt)</button>
+  <hr>
+  <button id="m-keys"><svg class="i" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8"/></svg>Keyboard shortcuts<span class="kbd">⌘/</span></button>
+  <button id="m-del" class="danger owner-only"><svg class="i" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>Delete document</button>
+  <div id="recent-wrap" hidden><hr><h4>Recent documents</h4><div id="recent"></div></div>
+</div>
+<div class="pop palette" id="palette">
+  <div class="grid" id="pal-grid"></div>
+  <div class="row"><button class="btn" id="pal-reset">Reset</button><input type="color" id="pal-custom" title="Custom color" aria-label="Custom color"></div>
+</div>
+<input type="file" id="file" accept="image/*" multiple hidden>
+
 <aside class="drawer" id="drawer" aria-label="Version history">
-  <header><h3>Version history</h3><button class="btn" id="h-x">Close</button></header>
+  <div class="hd"><h3>Version history</h3><button class="btn" id="h-x">Close</button></div>
   <div class="list" id="h-list"></div>
   <div class="foot"><button class="btn" id="h-cancel">Back to current</button><button class="btn btn-accent" id="h-restore" disabled>Restore this version</button></div>
 </aside>
-<footer><span id="count">0 words · 0 characters</span><span id="cursor"></span><span class="grow"></span><span id="updated"></span></footer>
 
 <div class="overlay" id="dlg">
   <form class="dialog" id="dlg-form">
     <h3 id="dlg-title"></h3>
     <p id="dlg-text"></p>
+    <div id="dlg-body"></div>
     <input id="dlg-input" type="password" autocomplete="off">
     <div class="err" id="dlg-err"></div>
     <div class="row"><button type="button" class="btn" id="dlg-cancel">Cancel</button><button class="btn btn-accent" id="dlg-ok">OK</button></div>
@@ -163,80 +320,53 @@ body.viewing #pad{color:var(--ink-s)}
 </div>
 <div class="toast" id="toast"></div>
 
-<script>
+<script type="module">
+import { createEditor } from '/vendor/editor.js';
+
 const $ = id => document.getElementById(id);
-const pad = $('pad'), statusEl = $('status');
+const statusEl = $('status');
 const SLUG_RE = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 const randomSlug = () => Math.random().toString(36).slice(2, 9);
+const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
 
 const [, kind, key] = location.pathname.split('/');
 if (kind !== 's' && (!key || !SLUG_RE.test(key.toLowerCase()))) location.replace('/n/' + randomSlug());
 const readOnly = kind === 's';
-const slug = readOnly ? null : key.toLowerCase();
+const slug = readOnly ? null : (key || '').toLowerCase();
+if (readOnly) document.body.classList.add('readonly');
 
-let lastSaved = '', note = null, password = sessionStorage.getItem('pw:' + slug) || '', saveTimer = null, saving = false, dirty = false;
+let note = null, lastSaved = '', saveTimer = null, saving = false, dirty = false, viewing = null, current = '', lastKey = 0;
+let password = sessionStorage.getItem('pw:' + slug) || '';
 
+// ── helpers ──
 function setStatus(t, err) { statusEl.textContent = t; statusEl.classList.toggle('err', !!err); }
-function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('show'), 1800); }
-function updateCount() {
-  const v = pad.value, w = v.trim() ? v.trim().split(/\s+/).length : 0;
-  const mins = Math.max(1, Math.round(w / 230));
-  $('count').textContent = `${w} word${w === 1 ? '' : 's'} · ${v.length} character${v.length === 1 ? '' : 's'}` + (w > 60 ? ` · ${mins} min read` : '');
-}
-function updateCursor() {
-  if (document.activeElement !== pad) { $('cursor').textContent = ''; return; }
-  const before = pad.value.slice(0, pad.selectionStart).split('\n');
-  const sel = pad.selectionEnd - pad.selectionStart;
-  $('cursor').textContent = `Ln ${before.length}, Col ${before.at(-1).length + 1}` + (sel ? ` · ${sel} selected` : '');
-}
-['keyup', 'click', 'select', 'focus', 'blur'].forEach(ev => pad.addEventListener(ev, updateCursor));
+function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('show'), 2000); }
+const fmtWhen = t => new Date(t).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+function updatedLabel() { $('updated').textContent = note && note.updated ? 'Last edit ' + fmtWhen(note.updated) : ''; }
+const escapeHtml = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-// ── markdown preview ──
-let mode = 'edit';
-const TASK_RE = /^(\s*(?:[-*+]|\d+[.)])\s+)\[( |x|X)\]/gm;
-function renderPreview() {
-  if (mode === 'edit' || !window.marked) return;
-  const html = marked.parse(pad.value || '', { gfm: true, breaks: true });
-  $('preview').innerHTML = window.DOMPurify ? DOMPurify.sanitize(html) : '';
-  $('preview').querySelectorAll('input[type=checkbox]').forEach((cb, i) => {
-    cb.disabled = pad.readOnly; cb.dataset.i = i;
-  });
-  $('preview').querySelectorAll('a[href]').forEach(a => { a.target = '_blank'; a.rel = 'noopener noreferrer'; });
+// older notes were plain text or markdown: convert them to document HTML once
+async function toHtml(content) {
+  if (!content) return '';
+  if (/^\s*</.test(content)) return content;
+  try {
+    const { marked } = await import('https://cdn.jsdelivr.net/npm/marked@12.0.2/lib/marked.esm.js');
+    return marked.parse(content, { gfm: true, breaks: true })
+      .replace(/<li><input (checked="" )?disabled="" type="checkbox">\s*/g, (m, c) => `<li data-type="taskItem" data-checked="${!!c}">`)
+      .replace(/<ul>(\s*<li data-type="taskItem")/g, '<ul data-type="taskList">$1');
+  } catch {
+    return content.split(/\n{2,}/).map(p => '<p>' + escapeHtml(p).replace(/\n/g, '<br>') + '</p>').join('');
+  }
 }
-$('preview').addEventListener('change', e => {
-  const cb = e.target; if (cb.type !== 'checkbox' || pad.readOnly) return;
-  let n = -1, target = Number(cb.dataset.i);
-  pad.value = pad.value.replace(TASK_RE, (m, pre) => (++n === target ? pre + (cb.checked ? '[x]' : '[ ]') : m));
-  pad.dispatchEvent(new Event('input'));
-});
-function setMode(m) {
-  if (!['edit', 'split', 'preview'].includes(m)) m = 'edit';
-  if (pad.readOnly && m === 'split') m = 'preview';
-  mode = m; $('main').className = m === 'edit' ? '' : m;
-  document.querySelectorAll('#modes button').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === m));
-  if (!pad.readOnly) localStorage.setItem('note-mode', m);
-  renderPreview();
-  if (m !== 'preview') pad.focus();
-}
-$('modes').onclick = e => { const b = e.target.closest('button'); if (b) setMode(b.dataset.mode); };
-// keep split panes scrolled together
-pad.addEventListener('scroll', () => {
-  if (mode !== 'split') return;
-  const pv = $('preview'), k = pad.scrollTop / Math.max(1, pad.scrollHeight - pad.clientHeight);
-  pv.scrollTop = k * (pv.scrollHeight - pv.clientHeight);
-});
-function updatedLabel() {
-  $('updated').textContent = note && note.updated ? 'Saved ' + new Date(note.updated).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : '';
-}
-function applyMono(on) { pad.classList.toggle('mono', on); $('m-mono').textContent = on ? 'Regular font' : 'Monospace font'; localStorage.setItem('note-mono', on ? '1' : ''); }
 
-// ── dialog (no native prompt/alert) ──
-function ask({ title, text, placeholder = '', type = 'password', ok = 'OK', cancel = true, cancelLabel = 'Cancel', validate }) {
+// ── dialog (never native prompt/alert) ──
+function ask({ title, text = '', placeholder = '', type = 'password', value = '', ok = 'OK', cancel = true, cancelLabel = 'Cancel', body = '', validate }) {
   return new Promise(resolve => {
-    $('dlg-title').textContent = title; $('dlg-text').textContent = text;
-    const input = $('dlg-input'); input.type = type; input.value = ''; input.placeholder = placeholder;
+    $('dlg-title').textContent = title; $('dlg-text').textContent = text; $('dlg-text').hidden = !text;
+    $('dlg-body').innerHTML = body;
+    const input = $('dlg-input'); input.type = type === 'none' ? 'text' : type; input.value = value; input.placeholder = placeholder;
     input.hidden = type === 'none'; $('dlg-ok').textContent = ok; $('dlg-cancel').hidden = !cancel; $('dlg-cancel').textContent = cancelLabel; $('dlg-err').textContent = '';
-    $('dlg').classList.add('open'); if (!input.hidden) input.focus();
+    $('dlg').classList.add('open'); input.hidden ? $('dlg-ok').focus() : (input.focus(), input.select());
     const done = v => { $('dlg').classList.remove('open'); $('dlg-form').onsubmit = $('dlg-cancel').onclick = null; resolve(v); };
     $('dlg-form').onsubmit = async e => {
       e.preventDefault();
@@ -247,17 +377,15 @@ function ask({ title, text, placeholder = '', type = 'password', ok = 'OK', canc
     $('dlg-cancel').onclick = () => done(null);
   });
 }
+const dialogOpen = () => $('dlg').classList.contains('open');
 
-// ── recent notes (this browser only) ──
-function remember(s) {
-  const list = JSON.parse(localStorage.getItem('recent-notes') || '[]').filter(x => x !== s);
-  list.unshift(s); localStorage.setItem('recent-notes', JSON.stringify(list.slice(0, 8)));
-}
+// ── recent documents (this browser only) ──
+const recentList = () => JSON.parse(localStorage.getItem('recent-notes') || '[]');
+function remember(s) { localStorage.setItem('recent-notes', JSON.stringify([s, ...recentList().filter(x => x !== s)].slice(0, 8))); }
 function renderRecent() {
-  const list = JSON.parse(localStorage.getItem('recent-notes') || '[]').filter(x => x !== slug);
-  $('recent-wrap').hidden = !list.length;
-  $('recent').innerHTML = '';
-  list.forEach(s => { const a = document.createElement('a'); a.href = '/n/' + s; a.textContent = '/n/' + s; $('recent').appendChild(a); });
+  const list = recentList().filter(x => x !== slug);
+  $('recent-wrap').hidden = !list.length || readOnly; $('recent').innerHTML = '';
+  list.forEach(s => { const a = document.createElement('a'); a.className = 'it'; a.href = '/n/' + s; a.textContent = s; $('recent').appendChild(a); });
 }
 
 // ── API ──
@@ -271,29 +399,372 @@ async function api(method, body, query = '') {
   return data;
 }
 
+// ── images: shrink before embedding so documents stay small ──
+function readImage(file) {
+  return new Promise((resolve, reject) => {
+    if (!file || !file.type.startsWith('image/')) return reject(new Error('Not an image'));
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      const k = Math.min(1, 1600 / Math.max(img.width, img.height));
+      if (k === 1 && file.size < 300_000) { URL.revokeObjectURL(url); const fr = new FileReader(); fr.onload = () => resolve(fr.result); fr.onerror = reject; fr.readAsDataURL(file); return; }
+      const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+      resolve(c.toDataURL(file.type === 'image/png' && file.size < 1_000_000 ? 'image/png' : 'image/jpeg', 0.85));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Unreadable image')); };
+    img.src = url;
+  });
+}
+async function insertImages(files, pos) {
+  for (const f of files) {
+    try {
+      const src = await readImage(f);
+      const node = { type: 'image', attrs: { src, alt: f.name } };
+      (pos != null ? editor.chain().focus().insertContentAt(pos, node) : editor.chain().focus().insertContent(node)).run();
+    } catch { toast('Could not add that image'); }
+  }
+}
+
+// ── editor ──
+const editor = createEditor({
+  element: $('page'),
+  content: '',
+  editable: !readOnly,
+  placeholder: 'Start writing. Type # for a heading, - for a list, [ ] for a checklist',
+  editorProps: {
+    attributes: { spellcheck: 'true', 'aria-label': 'Document' },
+    handlePaste(view, e) {
+      const files = [...(e.clipboardData?.files || [])].filter(f => f.type.startsWith('image/'));
+      if (!files.length) return false;
+      e.preventDefault(); insertImages(files); return true;
+    },
+    handleDrop(view, e) {
+      const files = [...(e.dataTransfer?.files || [])].filter(f => f.type.startsWith('image/'));
+      if (!files.length) return false;
+      e.preventDefault();
+      const at = view.posAtCoords({ left: e.clientX, top: e.clientY });
+      insertImages(files, at ? at.pos : null); return true;
+    }
+  },
+  onUpdate: () => {
+    refreshInfo();
+    if (viewing || readOnly || loadingDoc) return;
+    if (findOpen()) search(true);
+    setStatus('Editing…'); clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => { saveTimer = null; save(); }, 800);
+  },
+  onSelectionUpdate: () => refreshToolbar()
+});
+let loadingDoc = false;
+const html = () => editor.getHTML();
+const isEmptyDoc = () => editor.isEmpty;
+// replace content without treating it as an edit
+function setDoc(h) { loadingDoc = true; editor.commands.setContent(h || '', false); loadingDoc = false; refreshInfo(); refreshToolbar(); }
+
+// ── toolbar state ──
+const tb = cmd => document.querySelector(`.tb[data-cmd="${cmd}"]`);
+function refreshToolbar() {
+  if (readOnly) return;
+  const a = (n, o) => editor.isActive(n, o);
+  const on = { bold: a('bold'), italic: a('italic'), underline: a('underline'), strike: a('strike'), link: a('link'),
+    left: a({ textAlign: 'left' }), center: a({ textAlign: 'center' }), right: a({ textAlign: 'right' }), justify: a({ textAlign: 'justify' }),
+    task: a('taskList'), bullet: a('bulletList'), ordered: a('orderedList'), quote: a('blockquote'), code: a('codeBlock'), sup: a('superscript'), sub: a('subscript') };
+  for (const k in on) tb(k)?.classList.toggle('on', on[k]);
+  tb('undo').disabled = !editor.can().undo(); tb('redo').disabled = !editor.can().redo();
+  const lvl = [1, 2, 3, 4].find(l => a('heading', { level: l }));
+  $('t-style').value = lvl ? 'h' + lvl : 'p';
+  const ts = editor.getAttributes('textStyle');
+  $('t-font').value = [...$('t-font').options].some(o => o.value === (ts.fontFamily || '')) ? (ts.fontFamily || '') : '';
+  if (document.activeElement !== $('t-size')) $('t-size').value = ts.fontSize ? parseInt(ts.fontSize) : ({ 1: 32, 2: 24, 3: 19, 4: 16 }[lvl] || 16);
+  $('sw-color').style.background = ts.color || 'var(--ink)';
+  $('tablebar').classList.toggle('open', a('table'));
+  const inList = a('listItem') || a('taskItem');
+  tb('indent').disabled = !inList; tb('outdent').disabled = !inList;
+  updateCursor();
+}
+
+// ── word count, outline ──
+function refreshInfo() {
+  const text = editor.getText(), words = (text.match(/\S+/g) || []).length, chars = text.length;
+  $('count').textContent = `${words.toLocaleString()} word${words === 1 ? '' : 's'} · ${chars.toLocaleString()} characters` + (words > 60 ? ` · ${Math.max(1, Math.round(words / 230))} min read` : '');
+  const items = [];
+  editor.state.doc.descendants((node, pos) => { if (node.type.name === 'heading' && node.textContent.trim()) items.push({ level: node.attrs.level, text: node.textContent, pos }); return node.type.name !== 'heading'; });
+  const ol = $('ol-list'); ol.innerHTML = '';
+  if (!items.length) { ol.innerHTML = '<div class="empty">Headings you add appear here</div>'; return; }
+  items.forEach(it => {
+    const a = document.createElement('a'); a.className = 'h' + it.level; a.textContent = it.text;
+    a.onclick = () => editor.chain().focus().setTextSelection(it.pos + 1).scrollIntoView().run();
+    ol.appendChild(a);
+  });
+}
+function updateCursor() {
+  if (readOnly) return;
+  const { from, to } = editor.state.selection;
+  const sel = to > from ? editor.state.doc.textBetween(from, to, ' ').length : 0;
+  $('cursor').textContent = sel ? `${sel.toLocaleString()} selected` : '';
+}
+
+// ── toolbar actions ──
+const SIZES = [8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 32, 36, 48, 60, 72];
+function setSize(n) {
+  n = Math.max(6, Math.min(96, Math.round(n) || 16));
+  editor.chain().focus().setFontSize(n + 'px').run(); $('t-size').value = n;
+}
+async function promptLink() {
+  const prev = editor.getAttributes('link').href || '';
+  const url = await ask({ title: prev ? 'Edit link' : 'Add link', text: prev ? 'Leave empty to remove the link' : '', type: 'url', value: prev, placeholder: 'https://example.com', ok: prev ? 'Save' : 'Add' });
+  if (url === null) return editor.commands.focus();
+  const u = url.trim();
+  if (!u) return editor.chain().focus().extendMarkRange('link').unsetLink().run();
+  const href = /^(https?:|mailto:|tel:|\/|#)/i.test(u) ? u : 'https://' + u;
+  if (editor.state.selection.empty && !prev) editor.chain().focus().insertContent({ type: 'text', text: u, marks: [{ type: 'link', attrs: { href } }] }).insertContent(' ').run();
+  else editor.chain().focus().extendMarkRange('link').setLink({ href }).run();
+}
+async function insertTable() {
+  const v = await ask({ title: 'Insert table', text: 'Columns × rows', type: 'text', value: '3 x 3', ok: 'Insert',
+    validate: v => /^\s*\d{1,2}\s*[x×*,\s]\s*\d{1,2}\s*$/i.test(v) ? '' : 'Use a size like 3 x 4' });
+  if (v === null) return editor.commands.focus();
+  const [cols, rows] = v.match(/\d+/g).map(Number);
+  editor.chain().focus().insertTable({ rows: Math.max(1, Math.min(rows, 50)), cols: Math.max(1, Math.min(cols, 12)), withHeaderRow: rows > 1 }).run();
+}
+const actions = {
+  undo: c => c.undo(), redo: c => c.redo(), print: () => window.print(),
+  bold: c => c.toggleBold(), italic: c => c.toggleItalic(), underline: c => c.toggleUnderline(), strike: c => c.toggleStrike(),
+  sup: c => c.toggleSuperscript(), sub: c => c.toggleSubscript(),
+  left: c => c.setTextAlign('left'), center: c => c.setTextAlign('center'), right: c => c.setTextAlign('right'), justify: c => c.setTextAlign('justify'),
+  task: c => c.toggleTaskList(), bullet: c => c.toggleBulletList(), ordered: c => c.toggleOrderedList(),
+  indent: c => c.sinkListItem(editor.isActive('taskItem') ? 'taskItem' : 'listItem'),
+  outdent: c => c.liftListItem(editor.isActive('taskItem') ? 'taskItem' : 'listItem'),
+  quote: c => c.toggleBlockquote(), code: c => c.toggleCodeBlock(), hr: c => c.setHorizontalRule(),
+  clear: c => c.unsetAllMarks().clearNodes().unsetTextAlign(),
+  sizeUp: () => setSize(SIZES.find(s => s > Number($('t-size').value)) || 96),
+  sizeDown: () => setSize([...SIZES].reverse().find(s => s < Number($('t-size').value)) || 6),
+  link: () => promptLink(), image: () => $('file').click(), table: () => insertTable(),
+  rowBefore: c => c.addRowBefore(), rowAfter: c => c.addRowAfter(), colBefore: c => c.addColumnBefore(), colAfter: c => c.addColumnAfter(),
+  delRow: c => c.deleteRow(), delCol: c => c.deleteColumn(), delTable: c => c.deleteTable(),
+  merge: c => c.mergeCells(), split: c => c.splitCell(), headerRow: c => c.toggleHeaderRow()
+};
+document.addEventListener('mousedown', e => { if (e.target.closest('.tb')) e.preventDefault(); });   // keep the text selection
+document.addEventListener('click', e => {
+  const b = e.target.closest('.tb[data-cmd]'); if (!b || b.disabled) return;
+  const r = actions[b.dataset.cmd](editor.chain().focus());
+  if (r && typeof r.run === 'function') r.run();
+  refreshToolbar();
+});
+$('t-style').onchange = e => {
+  const v = e.target.value, c = editor.chain().focus();
+  (v === 'p' ? c.setParagraph() : c.setHeading({ level: Number(v[1]) })).run();
+};
+$('t-font').onchange = e => { const v = e.target.value; (v ? editor.chain().focus().setFontFamily(v) : editor.chain().focus().unsetFontFamily()).run(); };
+$('t-size').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); setSize(Number(e.target.value)); } };
+$('t-size').onchange = e => setSize(Number(e.target.value));
+$('file').onchange = e => { insertImages([...e.target.files]); e.target.value = ''; };
+
+// ── popovers ──
+const COLORS = ['#24211C', '#5E5850', '#8E877C', '#BDB6AA', '#DED8CE', '#FFFFFF', '#B5541F', '#E8743F',
+  '#C0392B', '#D35400', '#B7950B', '#1E8449', '#117A65', '#1F618D', '#5B2C6F', '#7B241C'];
+const HL = ['#F6E27A', '#FAD7A0', '#F5B7B1', '#D7BDE2', '#AED6F1', '#A9DFBF', '#D5DBDB', '#FDEBD0',
+  '#FFF59D', '#FFCC80', '#EF9A9A', '#CE93D8', '#90CAF9', '#A5D6A7', '#E0E0E0', '#FFE0B2'];
+let palMode = 'color';
+function openPop(pop, anchor, alignRight) {
+  document.querySelectorAll('.pop.open').forEach(p => p !== pop && p.classList.remove('open'));
+  const r = anchor.getBoundingClientRect();
+  pop.classList.add('open');
+  const w = pop.offsetWidth;
+  pop.style.top = (r.bottom + 6) + 'px';
+  pop.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, alignRight ? r.right - w : r.left)) + 'px';
+}
+const closePops = () => document.querySelectorAll('.pop.open').forEach(p => p.classList.remove('open'));
+document.querySelectorAll('[data-pop]').forEach(b => b.onclick = e => {
+  e.stopPropagation(); palMode = b.dataset.pop;
+  const g = $('pal-grid'); g.innerHTML = '';
+  (palMode === 'color' ? COLORS : HL).forEach(c => {
+    const s = document.createElement('button'); s.style.background = c; s.title = c; s.setAttribute('aria-label', c);
+    s.onmousedown = ev => ev.preventDefault(); s.onclick = () => applyColor(c); g.appendChild(s);
+  });
+  openPop($('palette'), b);
+});
+function applyColor(c) {
+  if (palMode === 'color') editor.chain().focus().setColor(c).run();
+  else { editor.chain().focus().setHighlight({ color: c }).run(); $('sw-hl').style.background = c; }
+  closePops(); refreshToolbar();
+}
+$('pal-reset').onmousedown = e => e.preventDefault();
+$('pal-reset').onclick = () => { (palMode === 'color' ? editor.chain().focus().unsetColor() : editor.chain().focus().unsetHighlight()).run(); closePops(); refreshToolbar(); };
+$('pal-custom').onchange = e => applyColor(e.target.value);
+$('palette').onclick = e => e.stopPropagation();
+
+$('b-menu').onclick = e => { e.stopPropagation(); $('menu').classList.contains('open') ? closePops() : openPop($('menu'), $('b-menu'), true); };
+$('menu').onclick = e => { e.stopPropagation(); if (e.target.closest('button,a')) closePops(); };
+document.addEventListener('click', closePops);
+window.addEventListener('resize', closePops);
+
+// view preferences, remembered in this browser
+function pref(name, cls, btn, def = false) {
+  const stored = localStorage.getItem(name), on = stored === null ? def : stored === '1';
+  document.body.classList.toggle(cls, cls === 'no-outline' ? !on : on); $(btn).classList.toggle('on', on);
+  $(btn).onclick = () => { localStorage.setItem(name, on ? '0' : '1'); pref(name, cls, btn, def); };
+}
+pref('doc-outline', 'no-outline', 'm-outline', true);
+pref('doc-full', 'full-width', 'm-width');
+pref('doc-dark', 'dark-page', 'm-dark');
+
+async function copy(text, msg) { try { await navigator.clipboard.writeText(text); toast(msg); } catch { ask({ title: 'Copy this link', type: 'text', value: text, cancel: false }); } }
+async function shareLink() {
+  if (!note || !note.shareId) await save();
+  if (note && note.shareId) copy(location.origin + '/s/' + note.shareId, 'Read-only link copied');
+  else toast('Write something first, then share');
+}
+$('b-share').onclick = shareLink; $('m-share').onclick = shareLink;
+$('m-link').onclick = () => copy(location.origin + '/n/' + slug, 'Edit link copied');
+$('b-new').onclick = () => location.href = '/n/' + randomSlug();
+
+// ── downloads ──
+const docTitle = () => (editor.getText().split('\n').find(l => l.trim()) || slug || 'document').trim().slice(0, 80);
+const fileBase = () => slug || 'document';
+function download(name, type, data) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([data], { type })); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+const docCss = 'body{font-family:Georgia,serif;font-size:12pt;line-height:1.6;color:#222;max-width:720px;margin:40px auto;padding:0 20px}h1,h2,h3,h4{line-height:1.25}table{border-collapse:collapse;width:100%}td,th{border:1px solid #bbb;padding:6px 8px;vertical-align:top}th{background:#f2f0ec}img{max-width:100%}pre{background:#f3f1ed;padding:10px;white-space:pre-wrap}blockquote{border-left:3px solid #ccc;margin-left:0;padding-left:14px;color:#555}ul[data-type=taskList]{list-style:none;padding-left:0}ul[data-type=taskList] li{display:flex;gap:6px}';
+const exportHtml = () => html().replace(/<label[^>]*>\s*<input([^>]*)>\s*<span><\/span>\s*<\/label>/g, (m, attrs) => /checked/.test(attrs) ? '☑ ' : '☐ ');
+$('m-html').onclick = () => download(fileBase() + '.html', 'text/html',
+  `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${escapeHtml(docTitle())}</title><style>${docCss}</style></head><body>${exportHtml()}</body></html>`);
+$('m-word').onclick = () => download(fileBase() + '.doc', 'application/msword',
+  `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>${escapeHtml(docTitle())}</title><style>${docCss}</style></head><body>${exportHtml()}</body></html>`);
+$('m-txt').onclick = () => download(fileBase() + '.txt', 'text/plain', editor.getText({ blockSeparator: '\n\n' }));
+$('m-pdf').onclick = () => setTimeout(() => window.print(), 50);
+$('m-md').onclick = () => download(fileBase() + '.md', 'text/markdown', toMarkdown(editor.getJSON()));
+
+// editor JSON → markdown, covering the node types this editor makes
+function toMarkdown(doc) {
+  const img = a => `![${a.alt || ''}](${a.src.startsWith('data:') ? 'embedded-image' : a.src})`;
+  const inline = n => (n.content || []).map(t => {
+    if (t.type === 'hardBreak') return '  \n';
+    if (t.type === 'image') return img(t.attrs);
+    let s = t.text || '';
+    for (const m of t.marks || []) {
+      if (m.type === 'bold') s = `**${s}**`; else if (m.type === 'italic') s = `*${s}*`; else if (m.type === 'strike') s = `~~${s}~~`;
+      else if (m.type === 'code') s = '`' + s + '`'; else if (m.type === 'link') s = `[${s}](${m.attrs.href})`;
+    }
+    return s;
+  }).join('');
+  const block = (n, ind = '') => {
+    switch (n.type) {
+      case 'heading': return '#'.repeat(n.attrs.level) + ' ' + inline(n);
+      case 'paragraph': return ind + inline(n);
+      case 'blockquote': return (n.content || []).map(c => block(c)).join('\n\n').split('\n').map(l => '> ' + l).join('\n');
+      case 'codeBlock': return '```' + (n.attrs.language || '') + '\n' + (n.content || []).map(t => t.text).join('') + '\n```';
+      case 'horizontalRule': return '---';
+      case 'image': return img(n.attrs);
+      case 'bulletList': case 'orderedList': case 'taskList':
+        return (n.content || []).map((li, i) => {
+          const mark = n.type === 'orderedList' ? `${(n.attrs.start || 1) + i}.` : n.type === 'taskList' ? `- [${li.attrs.checked ? 'x' : ' '}]` : '-';
+          const [first, ...rest] = li.content || [];
+          return ind + mark + ' ' + (first ? block(first).trim() : '') + rest.map(c => '\n' + block(c, ind + '  ')).join('');
+        }).join('\n');
+      case 'table': {
+        const rows = (n.content || []).map(r => '| ' + (r.content || []).map(c => (c.content || []).map(inline).join(' ').replace(/\|/g, '\\|')).join(' | ') + ' |');
+        if (rows.length) rows.splice(1, 0, '|' + ' --- |'.repeat((n.content[0].content || []).length));
+        return rows.join('\n');
+      }
+      default: return inline(n);
+    }
+  };
+  return (doc.content || []).map(n => block(n)).join('\n\n') + '\n';
+}
+
+// ── keyboard shortcuts help ──
+const M = isMac ? '⌘' : 'Ctrl+', ALT = isMac ? '⌥' : 'Alt+', SH = isMac ? '⇧' : 'Shift+';
+const KEYS = [['Bold', M + 'B'], ['Italic', M + 'I'], ['Underline', M + 'U'], ['Strikethrough', M + SH + 'S'], ['Link', M + 'K'],
+  ['Title, headings 1–3', M + ALT + '1–4'], ['Normal text', M + ALT + '0'], ['Bulleted list', M + SH + '8'], ['Numbered list', M + SH + '7'], ['Checklist', M + SH + '9'],
+  ['Quote', M + SH + 'B'], ['Code block', M + ALT + 'C'], ['Align left, center, right', M + SH + 'L / E / R'], ['Clear formatting', M + '\\'],
+  ['Find and replace', M + 'H'], ['Save now', M + 'S'], ['Print', M + 'P'], ['Undo, redo', M + 'Z, ' + M + SH + 'Z'],
+  ['Heading while typing', '# then space'], ['List while typing', '- or 1. then space'], ['Checklist while typing', '[ ] then space'], ['Quote while typing', '> then space'], ['Line', '--- then Enter']];
+function showKeys() {
+  ask({ title: 'Keyboard shortcuts', type: 'none', ok: 'Done', cancel: false,
+    body: '<div class="keys">' + KEYS.map(([a, b]) => `<span>${escapeHtml(a)}</span><kbd>${escapeHtml(b)}</kbd>`).join('') + '</div>' });
+}
+$('m-keys').onclick = showKeys;
+
+// ── find and replace ──
+let hits = [], hit = -1;
+const findOpen = () => $('find').classList.contains('open');
+function openFind() {
+  if (readOnly || viewing) return;
+  $('find').classList.add('open');
+  const { from, to } = editor.state.selection;
+  const sel = editor.state.doc.textBetween(from, to, ' ');
+  if (sel && sel.length < 80) $('f-q').value = sel;
+  $('f-q').focus(); $('f-q').select(); search();
+}
+function closeFind() { if (!findOpen()) return; $('find').classList.remove('open'); editor.commands.focus(); }
+function search(keep) {
+  const q = $('f-q').value.toLowerCase(); hits = [];
+  if (q) editor.state.doc.descendants((node, pos) => {
+    if (!node.isText) return;
+    const t = node.text.toLowerCase();
+    for (let i = t.indexOf(q); i !== -1; i = t.indexOf(q, i + q.length)) hits.push({ from: pos + i, to: pos + i + q.length });
+  });
+  if (!keep) { const at = editor.state.selection.from; hit = hits.findIndex(h => h.from >= at); }
+  if (hit < 0 || hit >= hits.length) hit = hits.length ? 0 : -1;
+  $('f-n').textContent = q ? (hits.length ? `${hit + 1} of ${hits.length}` : 'No results') : '';
+}
+function go(d) {
+  if (!hits.length) return;
+  hit = (hit + d + hits.length) % hits.length;
+  editor.chain().setTextSelection(hits[hit]).scrollIntoView().run();
+  $('f-n').textContent = `${hit + 1} of ${hits.length}`;
+}
+$('f-q').oninput = () => { search(); if (hits.length) go(0); };
+$('f-q').onkeydown = $('f-r').onkeydown = e => {
+  if (e.key === 'Enter') { e.preventDefault(); e.target.id === 'f-r' ? $('f-one').click() : go(e.shiftKey ? -1 : 1); }
+};
+$('f-next').onclick = () => go(1); $('f-prev').onclick = () => go(-1); $('f-x').onclick = closeFind;
+$('f-one').onclick = () => {
+  if (!hits.length) return;
+  const h = hits[hit], r = $('f-r').value, tr = editor.state.tr;
+  r ? tr.insertText(r, h.from, h.to) : tr.delete(h.from, h.to);
+  editor.view.dispatch(tr);
+  search(true); if (hits.length) { hit = Math.min(hit, hits.length) - 1; go(1); }
+};
+$('f-all').onclick = () => {
+  if (!hits.length) return;
+  const r = $('f-r').value, n = hits.length, tr = editor.state.tr;
+  [...hits].reverse().forEach(h => r ? tr.insertText(r, h.from, h.to) : tr.delete(h.from, h.to));
+  editor.view.dispatch(tr); search(); toast(`Replaced ${n}`);
+};
+
+// ── load / save ──
 async function load() {
   if (readOnly) {
-    document.title = 'Shared note · Daybook';
-    $('slug').closest('.path').innerHTML = 'Shared note · read only';
-    ['b-new', 'b-menu'].forEach(id => $(id).hidden = true);
-    $('modes').querySelector('[data-mode=split]').hidden = true;
-    $('modes').querySelector('[data-mode=edit]').textContent = 'Text';
-    pad.readOnly = true; pad.placeholder = '';
+    document.title = 'Shared document · Daybook';
+    $('slug').replaceWith(Object.assign(document.createElement('span'), { textContent: 'Shared document · view only', style: 'font-size:15px;color:var(--ink)' }));
+    document.querySelectorAll('#m-share,#m-link,#m-pw,#m-hist,#m-find').forEach(b => b.hidden = true);
     const r = await fetch('/api/shared/' + encodeURIComponent(key));
-    if (!r.ok) { pad.value = 'This note does not exist or was deleted.'; return; }
-    note = await r.json(); pad.value = note.content; updateCount(); updatedLabel(); setMode(/^(#|\s*[-*] |\s*\d+\. |```)/m.test(note.content) ? 'preview' : 'edit'); return;
+    if (!r.ok) setDoc('<p>This document does not exist or was deleted.</p>');
+    else { note = await r.json(); setDoc(await toHtml(note.content)); updatedLabel(); document.title = docTitle() + ' · Daybook'; }
+    return;
   }
-  $('slug').value = slug; document.title = slug + ' · Daybook';
+  $('slug').value = slug;
   try {
     note = await api('GET');
   } catch (e) {
-    if (!e.locked) { setStatus('Could not load. Using this browser’s copy.', true); pad.value = localStorage.getItem('note:' + slug) || ''; updateCount(); return; }
-    await ask({ title: 'This note is locked', text: 'Enter the password to open /n/' + slug + '.', ok: 'Open', cancel: false,
-      validate: async v => { password = v; try { note = await api('GET'); return ''; } catch { return 'Wrong password.'; } } });
+    if (!e.locked) {
+      setStatus('Offline. Showing this browser’s copy', true);
+      setDoc(await toHtml(localStorage.getItem('note:' + slug) || '')); lastSaved = html(); return;
+    }
+    $('loading').classList.add('gone');
+    await ask({ title: 'This document is locked', text: 'Enter the password to open /n/' + slug, ok: 'Open', cancel: false,
+      validate: async v => { password = v; try { note = await api('GET'); return ''; } catch { return 'Wrong password'; } } });
     sessionStorage.setItem('pw:' + slug, password);
   }
-  pad.value = lastSaved = note.content; updateCount(); updatedLabel(); renderPreview();
-  $('m-pw').textContent = note.hasPassword ? 'Change or remove password' : 'Set password';
+  setDoc(await toHtml(note.content));
+  lastSaved = html();
+  updatedLabel();
+  document.title = (note.content ? docTitle() : slug) + ' · Daybook';
+  $('m-pw').querySelector('span').textContent = note.hasPassword ? 'Change or remove password' : 'Set password';
   if (note.updated) remember(slug);
   renderRecent();
 }
@@ -303,224 +774,154 @@ async function save(extra = {}) {
   clearTimeout(saveTimer); saveTimer = null;
   if (saving) { dirty = true; return; }
   saving = true; dirty = false; setStatus('Saving…');
-  localStorage.setItem('note:' + slug, pad.value);
+  const snapshotHtml = html(), content = isEmptyDoc() ? '' : snapshotHtml;
+  try { localStorage.setItem('note:' + slug, content); } catch {}
   try {
-    const content = pad.value;
     note = await api('PUT', { content, baseUpdated: note ? note.updated : 0, ...extra });
-    lastSaved = content;
-    setStatus('Saved'); updatedLabel(); remember(slug); renderRecent();
+    lastSaved = snapshotHtml;
+    setStatus(html() === snapshotHtml ? 'Saved' : 'Editing…'); updatedLabel(); remember(slug); renderRecent();
+    document.title = docTitle() + ' · Daybook';
   } catch (e) {
     if (e.status === 409 && e.data && e.data.note) { saving = false; return resolveConflict(e.data.note, extra); }
-    setStatus(e.locked ? 'Locked. Reload to unlock.' : 'Offline. Kept in this browser.', true);
+    setStatus(e.locked ? 'Locked. Reload to unlock' : e.status === 413 ? 'Too large to save. Remove some images' : 'Offline. Kept in this browser', true);
   } finally {
     saving = false;
-    if (dirty) save();
+    if (dirty || (html() !== lastSaved && !saveTimer && !viewing)) save();
   }
 }
 
 async function resolveConflict(theirs, extra) {
   setStatus('Changed elsewhere', true);
-  const keep = await ask({ title: 'This note changed somewhere else',
+  const keep = await ask({ title: 'This document changed somewhere else',
     text: 'It was saved from another tab or device at ' + new Date(theirs.updated).toLocaleTimeString([], { timeStyle: 'short' }) +
-      '. Keep your version, or load theirs? The version you don’t keep stays in the history.',
+      '. Keep your version, or load theirs? Whichever you don’t keep stays in version history',
     type: 'none', ok: 'Keep mine', cancelLabel: 'Load theirs' });
   if (keep !== null) return save({ ...extra, force: true, snapshot: true });
-  // keep ours recoverable in this browser, then show theirs
-  localStorage.setItem('note-discarded:' + slug, pad.value);
-  note = theirs; pad.value = lastSaved = theirs.content; updateCount(); updatedLabel(); renderPreview(); setStatus('Loaded latest');
+  try { localStorage.setItem('note-discarded:' + slug, html()); } catch {}
+  note = theirs; setDoc(await toHtml(theirs.content)); lastSaved = html(); updatedLabel(); setStatus('Loaded latest');
 }
 
-// ── live refresh: pick up edits made elsewhere while this tab is idle ──
+// live refresh: pick up edits made elsewhere while this tab is idle
 setInterval(async () => {
-  if (readOnly || !note || document.hidden || saving || saveTimer || pad.value !== lastSaved || $('drawer').classList.contains('open')) return;
+  if (readOnly || !note || document.hidden || saving || saveTimer || viewing || dialogOpen() || html() !== lastSaved || Date.now() - lastKey < 5000) return;
   try {
     const fresh = await api('GET', null, '?since=' + (note.updated || 0));
-    if (!fresh || fresh.updated <= note.updated) return;
-    const { selectionStart: a, selectionEnd: b, scrollTop } = pad;
-    note = fresh; pad.value = lastSaved = fresh.content;
-    pad.setSelectionRange(Math.min(a, pad.value.length), Math.min(b, pad.value.length)); pad.scrollTop = scrollTop;
-    updateCount(); updatedLabel(); renderPreview(); toast('Updated from another device');
+    if (!fresh || fresh.updated <= note.updated || html() !== lastSaved) return;
+    const { from, to } = editor.state.selection;
+    note = fresh; setDoc(await toHtml(fresh.content)); lastSaved = html();
+    const max = editor.state.doc.content.size - 1;
+    try { editor.commands.setTextSelection({ from: Math.min(from, max), to: Math.min(to, max) }); } catch {}
+    updatedLabel(); toast('Updated from another device');
   } catch {}
 }, 15000);
 
-pad.addEventListener('input', () => { updateCount(); clearTimeout(renderPreview.t); renderPreview.t = setTimeout(renderPreview, 120); setStatus('Editing…'); clearTimeout(saveTimer); saveTimer = setTimeout(() => { saveTimer = null; save(); }, 700); });
-pad.addEventListener('keydown', e => {
-  if (e.key === 'Tab' && !pad.readOnly) { e.preventDefault(); pad.setRangeText('\t', pad.selectionStart, pad.selectionEnd, 'end'); pad.dispatchEvent(new Event('input')); }
-  if ((e.metaKey || e.ctrlKey) && e.key === 's') { e.preventDefault(); save(); }
-  // continue lists and checklists on Enter
-  if (e.key === 'Enter' && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.isComposing && pad.selectionStart === pad.selectionEnd) {
-    const start = pad.value.lastIndexOf('\n', pad.selectionStart - 1) + 1, line = pad.value.slice(start, pad.selectionStart);
-    const m = line.match(/^(\s*)([-*+]|\d+[.)])(\s+)(\[[ xX]\]\s+)?/);
-    if (!m) return;
-    e.preventDefault();
-    if (line.trim() === m[0].trim()) { pad.setRangeText('', start, pad.selectionStart, 'end'); }   // empty item ends the list
-    else {
-      const num = /\d/.test(m[2]) ? (parseInt(m[2]) + 1) + m[2].slice(-1) : m[2];
-      pad.setRangeText('\n' + m[1] + num + m[3] + (m[4] ? '[ ] ' : ''), pad.selectionStart, pad.selectionEnd, 'end');
-    }
-    pad.dispatchEvent(new Event('input'));
-  }
-});
-document.addEventListener('keydown', e => {
-  const mod = e.metaKey || e.ctrlKey;
-  if (mod && e.key.toLowerCase() === 'e') { e.preventDefault(); setMode(mode === 'edit' ? 'split' : mode === 'split' ? 'preview' : 'edit'); }
-  if (mod && e.key.toLowerCase() === 'h' && !readOnly) { e.preventDefault(); openFind(); }
-  if (e.key === 'Escape') { closeFind(); closeHistory(); }
-});
-window.addEventListener('beforeunload', e => { if (!readOnly && (saveTimer || saving || pad.value !== lastSaved)) { save(); e.preventDefault(); } });
+window.addEventListener('beforeunload', e => { if (!readOnly && !viewing && (saveTimer || saving || html() !== lastSaved)) { save(); e.preventDefault(); } });
 
-// rename = move to another URL (copies content, old note stays unless deleted)
-$('slug').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); if (e.key === 'Escape') { e.target.value = slug; e.target.blur(); } });
-$('slug').addEventListener('change', e => {
-  const s = e.target.value.trim().toLowerCase().replace(/\s+/g, '-');
-  if (!SLUG_RE.test(s)) { e.target.value = slug; toast('Use letters, numbers, - and _'); return; }
-  if (s !== slug) location.href = '/n/' + s;
-});
-
-$('b-new').onclick = () => location.href = '/n/' + randomSlug();
-$('b-menu').onclick = e => { e.stopPropagation(); $('menu').classList.toggle('open'); };
-document.addEventListener('click', e => { if (!$('menu').contains(e.target)) $('menu').classList.remove('open'); });
-const closeMenu = () => $('menu').classList.remove('open');
-
-async function copy(text, msg) { try { await navigator.clipboard.writeText(text); toast(msg); } catch { toast(text); } }
-$('m-link').onclick = () => { closeMenu(); copy(location.origin + '/n/' + slug, 'Edit link copied'); };
-$('m-share').onclick = async () => {
-  closeMenu();
-  if (!note || !note.shareId) await save();
-  if (note && note.shareId) copy(location.origin + '/s/' + note.shareId, 'Read-only link copied');
-  else toast('Save the note first');
-};
-$('m-md').onclick = () => download(slug + '.md', 'text/markdown');
-$('m-print').onclick = () => { closeMenu(); const prev = mode; setMode('preview'); setTimeout(() => { print(); setMode(prev); }, 50); };
-$('m-find').onclick = () => { closeMenu(); openFind(); };
-$('m-hist').onclick = () => { closeMenu(); openHistory(); };
-function download(name, type) {
-  closeMenu();
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([pad.value], { type })); a.download = name; a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-}
-
-// ── find and replace ──
-let hits = [], hit = -1;
-function openFind() {
-  if (mode === 'preview') setMode('split');
-  $('find').classList.add('open');
-  const sel = pad.value.slice(pad.selectionStart, pad.selectionEnd);
-  if (sel && !sel.includes('\n')) $('f-q').value = sel;
-  $('f-q').focus(); $('f-q').select(); search();
-}
-function closeFind() { if (!$('find').classList.contains('open')) return; $('find').classList.remove('open'); pad.focus(); }
-function search(keepPos) {
-  const q = $('f-q').value; hits = [];
-  if (q) { const v = pad.value.toLowerCase(), ql = q.toLowerCase(); for (let i = v.indexOf(ql); i !== -1; i = v.indexOf(ql, i + ql.length)) hits.push(i); }
-  if (!keepPos) hit = hits.findIndex(i => i >= pad.selectionStart);
-  if (hit < 0 || hit >= hits.length) hit = hits.length ? 0 : -1;
-  $('f-n').textContent = q ? (hits.length ? `${hit + 1} of ${hits.length}` : 'No results') : '';
-}
-function go(d) {
-  if (!hits.length) return;
-  hit = (hit + d + hits.length) % hits.length;
-  const q = $('f-q').value;
-  pad.focus(); pad.setSelectionRange(hits[hit], hits[hit] + q.length);
-  // scroll the match into view
-  const line = pad.value.slice(0, hits[hit]).split('\n').length;
-  pad.scrollTop = Math.max(0, line * parseFloat(getComputedStyle(pad).lineHeight) - pad.clientHeight / 2);
-  $('f-n').textContent = `${hit + 1} of ${hits.length}`;
-  $('f-q').focus();
-}
-$('f-q').oninput = () => search();
-$('f-q').onkeydown = $('f-r').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); e.target.id === 'f-r' ? $('f-one').click() : go(e.shiftKey ? -1 : 1); } };
-$('f-next').onclick = () => go(1); $('f-prev').onclick = () => go(-1); $('f-x').onclick = closeFind;
-$('f-one').onclick = () => {
-  if (!hits.length) return;
-  const q = $('f-q').value, at = hits[hit];
-  pad.setRangeText($('f-r').value, at, at + q.length, 'end'); pad.dispatchEvent(new Event('input'));
-  search(true); if (hits.length) go(0);
-};
-$('f-all').onclick = () => {
-  const q = $('f-q').value; if (!q || !hits.length) return;
-  const n = hits.length;
-  pad.value = pad.value.replace(new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), () => $('f-r').value);
-  pad.dispatchEvent(new Event('input')); search(); toast(`Replaced ${n}`);
-};
-
-// ── version history ──
-let viewing = null, current = '';
-function fmtWhen(t) { return new Date(t).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }); }
-async function openHistory() {
-  if (saveTimer || pad.value !== lastSaved) await save();
-  current = pad.value; viewing = null; $('h-restore').disabled = true;
-  $('drawer').classList.add('open'); $('h-list').innerHTML = '<div class="empty">Loading…</div>';
-  let list = [];
-  try { list = await api('GET', null, '?history=1'); } catch { $('h-list').innerHTML = '<div class="empty">Could not load history.</div>'; return; }
-  $('h-list').innerHTML = '';
-  const cur = document.createElement('button'); cur.className = 'ver sel';
-  cur.innerHTML = '<b>Current version</b><span></span>'; cur.querySelector('span').textContent = note && note.updated ? fmtWhen(note.updated) : '';
-  cur.onclick = () => showVersion(null, cur);
-  $('h-list').appendChild(cur);
-  if (!list.length) { const d = document.createElement('div'); d.className = 'empty'; d.textContent = 'No earlier versions yet. A snapshot is kept every few minutes while you edit.'; $('h-list').appendChild(d); }
-  list.forEach(v => {
-    const b = document.createElement('button'); b.className = 'ver';
-    b.innerHTML = '<b></b><span></span>';
-    b.querySelector('b').textContent = fmtWhen(v.created);
-    b.querySelector('span').textContent = (v.preview || 'Empty').replace(/\s+/g, ' ') + ` · ${v.size} chars`;
-    b.onclick = () => showVersion(v.id, b);
-    $('h-list').appendChild(b);
-  });
-}
-async function showVersion(id, el) {
-  document.querySelectorAll('.ver').forEach(x => x.classList.toggle('sel', x === el));
-  if (!id) { viewing = null; pad.value = current; }
-  else {
-    try { const v = await api('GET', null, '?version=' + id); viewing = v; pad.value = v.content; }
-    catch { toast('Could not load that version'); return; }
-  }
-  pad.readOnly = !!viewing; document.body.classList.toggle('viewing', !!viewing);
-  $('h-restore').disabled = !viewing; updateCount(); renderPreview();
-}
-function closeHistory() {
-  if (!$('drawer').classList.contains('open')) return;
-  if (viewing) { pad.value = current; viewing = null; pad.readOnly = false; document.body.classList.remove('viewing'); updateCount(); renderPreview(); }
-  $('drawer').classList.remove('open');
-}
-$('h-x').onclick = $('h-cancel').onclick = closeHistory;
-$('h-restore').onclick = async () => {
-  if (!viewing) return;
-  const text = viewing.content, when = viewing.created;
-  viewing = null; pad.readOnly = false; document.body.classList.remove('viewing');
-  pad.value = text; $('drawer').classList.remove('open'); updateCount(); renderPreview();
-  await save({ snapshot: true });
-  toast('Restored version from ' + fmtWhen(when));
-};
-
-$('m-mono').onclick = () => { closeMenu(); applyMono(!pad.classList.contains('mono')); };
-$('m-dl').onclick = () => download(slug + '.txt', 'text/plain');
+// ── password, delete, address ──
 $('m-pw').onclick = async () => {
-  closeMenu();
-  const v = await ask({ title: note && note.hasPassword ? 'Change password' : 'Set a password',
-    text: note && note.hasPassword ? 'Enter a new password, or leave it empty to remove it.' : 'Anyone opening this note will need it. Read-only links keep working.',
+  const has = note && note.hasPassword;
+  const v = await ask({ title: has ? 'Change password' : 'Set a password',
+    text: has ? 'Enter a new password, or leave it empty to remove it' : 'Anyone opening the edit link will need it. Read-only links keep working',
     ok: 'Save', placeholder: 'Password' });
   if (v === null) return;
   await save({ newPassword: v });
   password = v; v ? sessionStorage.setItem('pw:' + slug, v) : sessionStorage.removeItem('pw:' + slug);
-  $('m-pw').textContent = v ? 'Change or remove password' : 'Set password';
+  $('m-pw').querySelector('span').textContent = v ? 'Change or remove password' : 'Set password';
   toast(v ? 'Password set' : 'Password removed');
 };
 $('m-del').onclick = async () => {
-  closeMenu();
-  const ok = await ask({ title: 'Delete this note?', text: '/n/' + slug + ' and its read-only link will stop working. This can’t be undone.', type: 'none', ok: 'Delete' });
+  const ok = await ask({ title: 'Delete this document?', text: '/n/' + slug + ', its history and its read-only link will stop working. This can’t be undone', type: 'none', ok: 'Delete' });
   if (ok === null) return;
-  clearTimeout(saveTimer);
+  clearTimeout(saveTimer); saveTimer = null;
   try { await api('DELETE'); } catch { toast('Could not delete'); return; }
-  localStorage.removeItem('note:' + slug);
-  localStorage.setItem('recent-notes', JSON.stringify(JSON.parse(localStorage.getItem('recent-notes') || '[]').filter(x => x !== slug)));
+  localStorage.removeItem('note:' + slug); lastSaved = html();
+  localStorage.setItem('recent-notes', JSON.stringify(recentList().filter(x => x !== slug)));
   location.href = '/n/' + randomSlug();
 };
+$('slug').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); if (e.key === 'Escape') { e.target.value = slug; e.target.blur(); } });
+$('slug').addEventListener('change', async e => {
+  const s = e.target.value.trim().toLowerCase().replace(/\s+/g, '-');
+  if (!SLUG_RE.test(s)) { e.target.value = slug; toast('Use letters, numbers, - and _'); return; }
+  if (s === slug) return;
+  const copyIt = isEmptyDoc() ? null : await ask({ title: 'Go to /n/' + s, text: 'Copy this document to the new address, or just open whatever is there?', type: 'none', ok: 'Copy it there', cancelLabel: 'Just open' });
+  if (copyIt !== null) {
+    await save();
+    try {
+      const r = await fetch('/api/notes/' + s, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content: html(), baseUpdated: 0 }) });
+      if (r.status === 409 || r.status === 401) { e.target.value = slug; return toast('/n/' + s + ' already has a document'); }
+      if (!r.ok) throw new Error();
+    } catch { e.target.value = slug; return toast('Could not copy'); }
+  }
+  location.href = '/n/' + s;
+});
 
-applyMono(!!localStorage.getItem('note-mono'));
-if (!readOnly) setMode(localStorage.getItem('note-mode') || 'edit');
-load();
+// ── version history ──
+async function openHistory() {
+  if (saveTimer || html() !== lastSaved) await save();
+  closeFind();
+  current = html(); viewing = null; $('h-restore').disabled = true;
+  $('drawer').classList.add('open'); $('h-list').innerHTML = '<div class="empty">Loading…</div>';
+  let list = [];
+  try { list = await api('GET', null, '?history=1'); } catch { $('h-list').innerHTML = '<div class="empty">Could not load history</div>'; return; }
+  $('h-list').innerHTML = '';
+  const cur = document.createElement('button'); cur.className = 'ver cur';
+  cur.innerHTML = '<b>Current version</b><span></span>'; cur.querySelector('span').textContent = note && note.updated ? fmtWhen(note.updated) : '';
+  cur.onclick = () => showVersion(null, cur); $('h-list').appendChild(cur);
+  if (!list.length) { const d = document.createElement('div'); d.className = 'empty'; d.textContent = 'No earlier versions yet. A snapshot is kept every few minutes while you edit'; $('h-list').appendChild(d); }
+  list.forEach(v => {
+    const b = document.createElement('button'); b.className = 'ver'; b.innerHTML = '<b></b><span></span>';
+    b.querySelector('b').textContent = fmtWhen(v.created);
+    const tmp = document.createElement('template'); tmp.innerHTML = v.preview || '';
+    b.querySelector('span').textContent = tmp.content.textContent.replace(/\s+/g, ' ').trim() || 'Empty';
+    b.onclick = () => showVersion(v.id, b); $('h-list').appendChild(b);
+  });
+}
+async function showVersion(id, el) {
+  document.querySelectorAll('.ver').forEach(x => x.classList.toggle('cur', x === el));
+  if (!id) viewing = null;
+  else { try { viewing = await api('GET', null, '?version=' + id); } catch { toast('Could not load that version'); return; } }
+  editor.setEditable(!viewing);
+  setDoc(viewing ? await toHtml(viewing.content) : current);
+  document.body.classList.toggle('viewing', !!viewing);
+  $('h-restore').disabled = !viewing;
+}
+function closeHistory() {
+  if (!$('drawer').classList.contains('open')) return;
+  if (viewing) { viewing = null; editor.setEditable(true); setDoc(current); document.body.classList.remove('viewing'); }
+  $('drawer').classList.remove('open');
+}
+$('m-hist').onclick = openHistory;
+$('h-x').onclick = $('h-cancel').onclick = closeHistory;
+$('h-restore').onclick = async () => {
+  if (!viewing) return;
+  const when = viewing.created;
+  viewing = null; editor.setEditable(true); document.body.classList.remove('viewing'); $('drawer').classList.remove('open');
+  await save({ snapshot: true });
+  toast('Restored version from ' + fmtWhen(when));
+};
+$('m-find').onclick = openFind;
+
+// ── global shortcuts ──
+document.addEventListener('keydown', e => {
+  lastKey = Date.now();
+  if (dialogOpen()) return;
+  const m = e.metaKey || e.ctrlKey, k = e.key.toLowerCase();
+  if (m && k === 's') { e.preventDefault(); save(); }
+  else if (m && k === 'k' && !readOnly && !viewing) { e.preventDefault(); promptLink(); }
+  else if (m && k === 'h' && !readOnly) { e.preventDefault(); openFind(); }
+  else if (m && k === '/') { e.preventDefault(); showKeys(); }
+  else if (m && k === '\\' && !readOnly && !viewing) { e.preventDefault(); actions.clear(editor.chain().focus()).run(); }
+  else if (m && e.altKey && /^Digit[0-4]$/.test(e.code) && !readOnly && !viewing) {
+    e.preventDefault(); const n = Number(e.code.slice(-1));
+    (n ? editor.chain().focus().toggleHeading({ level: n }) : editor.chain().focus().setParagraph()).run();
+  }
+  else if (e.key === 'Escape') { closePops(); closeFind(); closeHistory(); }
+});
+
+load().catch(() => setStatus('Could not open this document', true)).finally(() => {
+  $('loading').classList.add('gone'); refreshInfo(); refreshToolbar();
+  if (!readOnly) editor.commands.focus('end');
+});
 </script>
 </body>
 </html>

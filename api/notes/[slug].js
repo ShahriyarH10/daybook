@@ -17,7 +17,7 @@ export default async function handler(req, res) {
       if (!checkPassword(pw, row.password_hash)) return res.status(401).json({ error: 'Password required', locked: true });
       if (req.query.history) {
         const versions = await sql`
-          SELECT id, created_at, length(content) AS size, left(content, 140) AS preview
+          SELECT id, created_at, length(content) AS size, left(regexp_replace(left(content, 4000), '<[^>]+>|&nbsp;', ' ', 'g'), 300) AS preview
           FROM note_versions WHERE slug = ${slug} ORDER BY created_at DESC LIMIT 50`;
         return res.status(200).json(versions.map(v => ({ id: String(v.id), created: Number(v.created_at), size: Number(v.size), preview: v.preview })));
       }

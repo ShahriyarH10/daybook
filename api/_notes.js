@@ -1,7 +1,8 @@
 import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 
 export const SLUG_RE = /^[a-z0-9][a-z0-9_-]{0,63}$/;
-export const MAX_LEN = 500_000;
+// Documents are stored as HTML and may embed resized images; Vercel caps request bodies at 4.5 MB
+export const MAX_LEN = 4_000_000;
 
 export function hashPassword(pw) {
   const salt = randomBytes(16).toString('hex');
