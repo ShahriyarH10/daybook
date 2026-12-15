@@ -1,8 +1,28 @@
 {
   "rewrites": [
-    { "source": "/n", "destination": "/note.html" },
-    { "source": "/n/:slug", "destination": "/note.html" },
-    { "source": "/s/:id", "destination": "/note.html" },
-    { "source": "/((?!api/).*)", "destination": "/$1" }
+    {
+      "source": "/n",
+      "destination": "/note.html"
+    },
+    {
+      "source": "/n/:slug",
+      "destination": "/note.html"
+    },
+    {
+      "source": "/notes",
+      "destination": "/note.html"
+    },
+    {
+      "source": "/notes/:slug",
+      "destination": "/note.html"
+    },
+    {
+      "source": "/s/:id",
+      "destination": "/note.html"
+    },
+    {
+      "source": "/((?!api/).*)",
+      "destination": "/$1"
+    }
   ]
 }
