@@ -21,7 +21,7 @@ svg.i{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.5;stro
 
 /* ── top bar ── */
 .top{display:flex;align-items:center;gap:12px;padding:8px 16px;border-bottom:1px solid var(--line)}
-.brand{font-family:Fraunces,serif;font-size:20px;font-weight:600;text-decoration:none;color:var(--ink)}
+.brand{font-family:Fraunces,serif;font-size:20px;font-weight:500;text-decoration:none;color:var(--ink)}
 .brand span{color:var(--accent)}
 .titles{display:flex;flex-direction:column;min-width:0}
 .path{color:var(--ink-f);font-size:13px;display:flex;align-items:center}
@@ -67,7 +67,7 @@ body.full-width .page{width:auto;max-width:none;margin:0;min-height:100%;border-
 /* ── document typography ── */
 .ProseMirror{outline:0;font-family:Lora,Georgia,serif;font-size:16px;line-height:1.65;min-height:800px;word-wrap:break-word;white-space:pre-wrap}
 .ProseMirror>*+*{margin-top:.75em}
-.ProseMirror h1,.ProseMirror h2,.ProseMirror h3,.ProseMirror h4{font-family:Fraunces,serif;font-weight:600;line-height:1.25;margin-top:1.4em}
+.ProseMirror h1,.ProseMirror h2,.ProseMirror h3,.ProseMirror h4{font-family:Fraunces,serif;font-weight:500;line-height:1.25;margin-top:1.4em}
 .ProseMirror h1{font-size:32px}.ProseMirror h2{font-size:24px}.ProseMirror h3{font-size:19px}.ProseMirror h4{font-size:16px;color:var(--paper-s)}
 .ProseMirror>:first-child{margin-top:0}
 .ProseMirror ul,.ProseMirror ol{padding-left:1.5em}
@@ -100,7 +100,7 @@ body.dark-page .ProseMirror a{color:var(--accent)}
 body.viewing .page{outline:2px dashed var(--accent);outline-offset:8px}
 
 /* ── floating table bar ── */
-.tablebar{position:sticky;top:8px;z-index:3;display:none;width:max-content;max-width:calc(100% - 24px);overflow-x:auto;margin:8px auto -48px;gap:2px;padding:4px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.tablebar{position:sticky;top:8px;z-index:3;display:none;width:max-content;max-width:calc(100% - 24px);overflow-x:auto;margin:8px auto -48px;gap:2px;padding:4px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.2)}
 .tablebar.open{display:flex}
 .tablebar .tb{height:28px;font-size:12px}
 
@@ -108,7 +108,7 @@ body.viewing .page{outline:2px dashed var(--accent);outline-offset:8px}
 footer{display:flex;gap:16px;padding:6px 16px;border-top:1px solid var(--line);font-size:12px;color:var(--ink-f);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden}
 
 /* ── popovers / menus ── */
-.pop{position:fixed;z-index:20;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:4px;box-shadow:0 12px 32px rgba(0,0,0,.4);opacity:0;visibility:hidden;transform:translateY(-4px);transition:opacity .15s var(--ease),transform .15s var(--ease),visibility .15s}
+.pop{position:fixed;z-index:20;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:4px;box-shadow:0 8px 24px rgba(0,0,0,.24);opacity:0;visibility:hidden;transform:translateY(-4px);transition:opacity .15s var(--ease),transform .15s var(--ease),visibility .15s}
 .pop.open{opacity:1;visibility:visible;transform:none}
 .menu{width:264px;max-height:calc(100vh - 80px);overflow:auto}
 .menu button,.menu a.it{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:none;border:0;padding:8px 12px;border-radius:8px;cursor:pointer;font-size:14px;color:var(--ink);text-decoration:none;transition:background-color .12s var(--ease)}
@@ -128,7 +128,7 @@ footer{display:flex;gap:16px;padding:6px 16px;border-top:1px solid var(--line);f
 .palette input[type=color]{width:28px;height:28px;border:0;background:none;cursor:pointer;padding:0}
 
 /* ── find bar ── */
-.find{position:absolute;top:12px;right:24px;z-index:4;display:none;gap:8px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px;box-shadow:0 12px 32px rgba(0,0,0,.35)}
+.find{position:absolute;top:12px;right:24px;z-index:4;display:none;gap:8px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px;box-shadow:0 8px 24px rgba(0,0,0,.2)}
 .find.open{display:flex}
 .find input{width:160px;padding:4px 8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);outline:0;font-size:13px}
 .find input:focus{border-color:var(--ink-f)}
@@ -139,7 +139,7 @@ footer{display:flex;gap:16px;padding:6px 16px;border-top:1px solid var(--line);f
 .drawer{position:fixed;top:0;right:0;bottom:0;width:min(380px,100%);background:var(--panel);border-left:1px solid var(--line);z-index:15;display:flex;flex-direction:column;transform:translateX(16px);opacity:0;visibility:hidden;transition:transform .25s var(--ease),opacity .25s var(--ease),visibility .25s}
 .drawer.open{transform:none;opacity:1;visibility:visible}
 .drawer .hd{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line)}
-.drawer h3{font-family:Fraunces,serif;font-size:20px;font-weight:600;flex:1}
+.drawer h3{font-family:Fraunces,serif;font-size:20px;font-weight:500;flex:1}
 .drawer .list{flex:1;overflow:auto;padding:8px}
 .ver{display:block;width:100%;text-align:left;background:none;border:1px solid transparent;border-radius:10px;padding:8px 12px;cursor:pointer;margin-bottom:4px;transition:background-color .15s var(--ease)}
 .ver:hover,.ver.cur{background:rgba(255,255,255,.06)}.ver.cur{border-color:var(--line)}
@@ -152,7 +152,7 @@ footer{display:flex;gap:16px;padding:6px 16px;border-top:1px solid var(--line);f
 .overlay{position:fixed;inset:0;background:rgba(5,5,8,.7);display:none;align-items:center;justify-content:center;z-index:30;padding:20px}
 .overlay.open{display:flex}
 .dialog{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:24px;width:100%;max-width:400px}
-.dialog h3{font-family:Fraunces,serif;font-size:20px;font-weight:600;margin-bottom:8px}
+.dialog h3{font-family:Fraunces,serif;font-size:20px;font-weight:500;margin-bottom:8px}
 .dialog p{color:var(--ink-s);font-size:14px;line-height:1.5;margin-bottom:16px}
 .dialog input{width:100%;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);outline:0;margin-bottom:12px}
 .dialog input:focus{border-color:var(--ink-f)}

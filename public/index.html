@@ -17,7 +17,7 @@
 </script>
 <style>
 :root{
-  --bg:#0B0A10; --panel:rgba(22,20,30,.72); --line:rgba(255,255,255,.09);
+  --bg:#0B0A10; --panel:rgba(22,20,30,.94); --line:rgba(255,255,255,.09);
   --ink:#F4EFE6; --ink-s:#B9B2A6; --ink-f:#7C766D;
   --accent:#E8743F; --ease:cubic-bezier(.2,.8,.2,1); --sage:#9DB58C; --slate:#7FA3C8; --plum:#B892C9; --gold:#E2B55A; --rose:#E86A6A;
 }
@@ -29,24 +29,24 @@ button,input,select,textarea{font:inherit;color:inherit}
 
 /* ── labels ── */
 .lbl{pointer-events:auto;cursor:pointer;user-select:none;white-space:nowrap;transition:opacity .4s,transform .3s;font-weight:500}
-.lbl-core{font-family:Fraunces,serif;font-size:22px;font-weight:600;letter-spacing:.01em;text-shadow:0 1px 8px rgba(0,0,0,.6);transform:translateY(48px)}
-.lbl-hub{font-family:Fraunces,serif;font-size:15px;font-weight:600;padding:4px 12px;border-radius:99px;background:rgba(10,9,14,.55);border:1px solid var(--c);color:var(--c);backdrop-filter:blur(6px);transform:translateY(30px)}
+.lbl-core{font-family:Fraunces,serif;font-size:22px;font-weight:500;letter-spacing:.01em;text-shadow:0 1px 8px rgba(0,0,0,.6);transform:translateY(48px)}
+.lbl-hub{font-family:Fraunces,serif;font-size:15px;font-weight:500;padding:4px 12px;border-radius:99px;background:rgba(10,9,14,.55);border:1px solid var(--c);color:var(--c);backdrop-filter:blur(6px);transform:translateY(30px)}
 .lbl-hub small{opacity:.7;font-family:Inter;font-size:11px;margin-left:6px}
 .lbl-task{font-size:12px;padding:3px 9px;border-radius:7px;background:rgba(10,9,14,.6);border:1px solid rgba(255,255,255,.08);color:var(--ink-s);max-width:200px;overflow:hidden;text-overflow:ellipsis;transform:translateY(20px)}
 .lbl-task.done{text-decoration:line-through;opacity:.55}
 .lbl-task.late{color:var(--rose);border-color:rgba(232,106,106,.4)}
-.lbl:hover{color:var(--ink);transform:translateY(20px) scale(1.06)}
+.lbl:hover{color:var(--ink);transform:translateY(20px)}
 .lbl.dim{opacity:.12!important}
 
 /* ── HUD ── */
 .hud{position:fixed;z-index:5;pointer-events:none}
 .hud>*{pointer-events:auto}
 .top{top:0;left:0;right:0;display:flex;align-items:center;gap:12px;padding:16px 24px}
-.brand{font-family:Fraunces,serif;font-size:24px;font-weight:600}
+.brand{font-family:Fraunces,serif;font-size:24px;font-weight:500}
 .brand span{color:var(--accent)}
 .date{color:var(--ink-f);font-size:13px}
 .grow{flex:1;pointer-events:none}
-.glass{background:var(--panel);border:1px solid var(--line);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-radius:14px}
+.glass{background:var(--panel);border:1px solid var(--line);border-radius:14px}
 .search{display:flex;align-items:center;gap:8px;padding:8px 12px;width:240px}
 .search input{background:none;border:0;outline:0;width:100%;font-size:14px}
 .btn{border:0;cursor:pointer;border-radius:10px;padding:8px 14px;font-size:13px;font-weight:500;display:inline-flex;align-items:center;gap:8px;transition:transform .15s var(--ease),background-color .15s var(--ease),border-color .15s var(--ease)}
@@ -61,13 +61,12 @@ button,input,select,textarea{font:inherit;color:inherit}
 
 .stats{bottom:24px;left:24px;display:flex;gap:8px}
 .stat{padding:12px 16px;min-width:88px;animation:rise .5s var(--ease) both}
-.stat:nth-child(2){animation-delay:.08s}.stat:nth-child(3){animation-delay:.16s}.stat:nth-child(4){animation-delay:.24s}
-.stat .n{font-family:Fraunces,serif;font-size:26px;font-weight:600;line-height:1;font-variant-numeric:tabular-nums}
+.stat .n{font-family:Fraunces,serif;font-size:26px;font-weight:500;line-height:1;font-variant-numeric:tabular-nums}
 .stat .l{font-size:12px;color:var(--ink-f);margin-top:4px}
 .stat.ok .n{color:var(--sage)}.stat.bad .n{color:var(--rose)}
 @keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 
-.legend{bottom:24px;right:24px;padding:12px 16px;font-size:12px;color:var(--ink-s);display:flex;flex-direction:column;gap:8px;animation:rise .5s .2s var(--ease) both}
+.legend{bottom:24px;right:24px;padding:12px 16px;font-size:12px;color:var(--ink-s);display:flex;flex-direction:column;gap:8px;animation:rise .5s var(--ease) both}
 .legend b{color:var(--ink);font-weight:600}
 .legend .row{display:flex;gap:10px;flex-wrap:wrap}
 .legend button,.legend a{background:none;border:0;cursor:pointer;color:var(--ink-s);font-size:12px;padding:0;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:4px;transition:color .15s var(--ease)}
@@ -77,7 +76,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .panel{position:fixed;z-index:6;top:80px;right:24px;width:340px;max-height:calc(100% - 180px);overflow:auto;padding:20px;transform:translateX(16px);opacity:0;pointer-events:none;transition:transform .3s var(--ease),opacity .3s var(--ease)}
 .panel.open{pointer-events:auto}
 .panel.open{transform:none;opacity:1}
-.panel h2{font-family:Fraunces,serif;font-size:21px;font-weight:600;line-height:1.25;margin:8px 0 12px}
+.panel h2{font-family:Fraunces,serif;font-size:21px;font-weight:500;line-height:1.25;margin:8px 0 12px}
 .panel .meta{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
 .j-done{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0 12px}
 .j-done-h{width:100%;font-size:12px;color:var(--ink-f)}
@@ -102,7 +101,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .ov.open{opacity:1;pointer-events:auto}
 .modal{width:min(440px,92vw);padding:24px;transform:translateY(8px);transition:transform .25s var(--ease)}
 .ov.open .modal{transform:none}
-.modal h3{font-family:Fraunces,serif;font-size:20px;font-weight:600;margin-bottom:16px}
+.modal h3{font-family:Fraunces,serif;font-size:20px;font-weight:500;margin-bottom:16px}
 .f{display:flex;flex-direction:column;gap:10px}
 .f .r{display:flex;gap:10px}.f .r>*{flex:1}
 .f input,.f select,.f textarea{background:rgba(0,0,0,.3);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:14px;outline:0;width:100%;color-scheme:dark}
@@ -112,11 +111,11 @@ button,input,select,textarea{font:inherit;color:inherit}
 /* ── loader / toast ── */
 #loader{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:var(--bg);transition:opacity 1s}
 #loader.gone{opacity:0;pointer-events:none}
-#loader div{font-family:Fraunces,serif;font-size:32px;font-weight:600;color:var(--ink-s)}
+#loader div{font-family:Fraunces,serif;font-size:32px;font-weight:500;color:var(--ink-s)}
 #loader div span{color:var(--accent)}
 #toast{position:fixed;z-index:12;left:50%;top:80px;transform:translate(-50%,-8px);opacity:0;padding:8px 16px;font-size:13px;pointer-events:none;transition:transform .25s var(--ease),opacity .25s var(--ease)}
 #toast.show{opacity:1;transform:translate(-50%,0)}
-.hint{position:fixed;z-index:4;left:50%;bottom:24px;transform:translateX(-50%);font-size:12px;color:var(--ink-f);animation:rise .5s .6s var(--ease) both;pointer-events:none}
+.hint{position:fixed;z-index:4;left:0;right:0;text-align:center;bottom:24px;font-size:12px;color:var(--ink-f);animation:rise .5s var(--ease) both;pointer-events:none}
 
 
 /* ── visual refresh ── */
@@ -128,9 +127,9 @@ button,input,select,textarea{font:inherit;color:inherit}
 .lbl.faded{pointer-events:none}
 .lbl-hub{font-size:16px;padding:4px 12px;border-radius:10px;background:rgba(10,9,14,.72);border-color:color-mix(in srgb,var(--c) 50%,transparent)}
 .lbl-hub small{color:var(--ink-f);font-variant-numeric:tabular-nums;opacity:1;margin-left:8px}
-.panel{padding:24px;border-radius:16px;box-shadow:0 12px 32px rgba(0,0,0,.35)}
+.panel{padding:24px;border-radius:16px;box-shadow:0 8px 24px rgba(0,0,0,.2)}
 .panel::-webkit-scrollbar{width:6px}.panel::-webkit-scrollbar-thumb{background:rgba(255,255,255,.15);border-radius:3px}
-.panel h2{font-size:24px;font-weight:600;line-height:1.25;margin:12px 0 16px;letter-spacing:-.01em}
+.panel h2{font-size:24px;font-weight:500;line-height:1.25;margin:12px 0 16px}
 .panel p{font-size:15px;line-height:1.7;color:var(--ink);background:rgba(255,255,255,.04);border:1px solid var(--line);padding:12px 16px;border-radius:8px;margin-bottom:20px;max-height:42vh;overflow:auto}
 .chip{padding:4px 10px;border-radius:6px;background:color-mix(in srgb,currentColor 14%,transparent);border-color:color-mix(in srgb,currentColor 35%,transparent)}
 .panel .sh{font-size:12px;font-weight:500;color:var(--ink-f);margin:16px 0 8px;display:flex;align-items:center;gap:8px}
