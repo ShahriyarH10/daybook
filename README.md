@@ -1,44 +1,64 @@
 # Daybook
 
-A task organizer for academics, work, coding, and life — with a Postgres
+A private task organizer and journal, plus notes you can share with friends — with a Postgres
 database on [Neon](https://neon.tech) and serverless API functions on
 [Vercel](https://vercel.com).
+
+## Who can see what
+
+- **Tasks, journal and notes from before random addresses** open only with the owner's password.
+- **New notes** need no sign-in. Each gets a long random address, and that address is the key:
+  anyone who has the edit link can read, change or delete the note, unless it has a password.
+- **View-only links** (`/s/<id>`) show a note without allowing edits. They work even when the
+  note has a password.
+- No page or API lists notes. "My notes" (`/n`) is a list kept in each person's browser, so
+  clearing the browser loses it. A lost link can't be recovered by the person who lost it.
+- Whoever runs the database can read everything in it.
 
 ## Project structure
 
 ```
-daybook/
-├── api/
-│   ├── tasks.js          GET (list) and POST (create) tasks
-│   └── tasks/
-│       └── [id].js       PATCH (update/toggle) and DELETE a task
-├── public/
-│   ├── index.html        the app (frontend)
-│   ├── favicon.svg / .ico / favicon-32.png / apple-touch-icon.png
-├── schema.sql             run once to create the tasks table
-├── package.json
-├── vercel.json
-└── .env.example
+api/            serverless functions (files starting with _ are shared helpers)
+  owner.js        unlock, lock, status
+  tasks*, journal*  owner only
+  notes*, shared*   notes by edit address, and view-only notes
+public/         pages: index.html and classic.html (tasks), notes.html (My notes), note.html (editor)
+src/editor.js   editor source, bundled to public/vendor/editor.js
+scripts/        hash-password.mjs, dev.mjs
+schema.sql      database tables; safe to run again
+vercel.json     addresses and security headers
 ```
 
 ## 1. Create the Neon database
 
 1. Sign up / log in at [neon.tech](https://neon.tech) and create a new project.
 2. Open the **SQL Editor** for your project and run the contents of `schema.sql`
-   (this creates the `tasks` table).
+   (this creates the tables, and is safe to run again after an update).
 3. Go to **Connection Details** and copy the **pooled connection string**
    (it looks like `postgresql://user:password@ep-xxxx-pooler.region.aws.neon.tech/dbname?sslmode=require`).
    Using the pooled connection is important for serverless functions.
 
-## 2. Deploy to Vercel
+## 2. Choose the owner password
 
-You can deploy via the Vercel dashboard or CLI.
+```bash
+npm install
+node scripts/hash-password.mjs
+```
+
+Type a password of at least 12 characters. The command prints a scrypt hash for the
+`OWNER_PASSWORD_HASH` setting. Without that setting, tasks and journal stay locked.
+Changing it locks every device.
+
+## 3. Deploy to Vercel
+
+Run `schema.sql` before deploying an update. You can deploy via the Vercel dashboard or CLI.
 
 ### Option A — Vercel dashboard
 1. Push this project to a GitHub repo.
 2. In Vercel, click **Add New Project** and import the repo.
 3. Before deploying, go to **Settings → Environment Variables** and add:
    - `DATABASE_URL` = the pooled connection string from Neon
+   - `OWNER_PASSWORD_HASH` = the hash from step 2
 4. Deploy.
 
 ### Option B — Vercel CLI
@@ -49,32 +69,22 @@ vercel
 # follow the prompts, then add the env var:
 vercel env add DATABASE_URL
 # paste your Neon pooled connection string when prompted
+vercel env add OWNER_PASSWORD_HASH
+# paste the hash from step 2
 vercel --prod
 ```
 
-## 3. Local development (optional)
+## 4. Local development
 
 ```bash
 npm install
-cp .env.example .env
-# edit .env and paste your DATABASE_URL
-npx vercel dev
+npm run dev:local
+npm test
 ```
 
-This serves the frontend and the `/api` functions together at
-`http://localhost:3000`, using your Neon database.
-
-## How it works
-
-- The frontend (`public/index.html`) calls `/api/tasks` for all data —
-  there is no `localStorage` involved anymore, so your tasks persist across
-  devices and browsers as long as they hit the same deployment.
-- `api/tasks.js` handles listing all tasks (`GET`) and creating a new one
-  (`POST`).
-- `api/tasks/[id].js` handles toggling completion or editing a task
-  (`PATCH`) and removing one (`DELETE`).
-- There's no login — this is a single shared task list, intended for
-  personal use.
+`dev:local` serves the whole site at `http://localhost:5178` with a throwaway in-memory
+database, and prints a test password. It never reads `.env`, and neither do the tests, so
+neither can touch real data.
 
 ## Favicon
 
@@ -87,8 +97,8 @@ needed.
 
 ## Documents
 
-Open `/n/<any-name>` (or just `/n` for a random name) to get a document at that address,
-edited in a rich-text editor and saved automatically.
+Open `/n` for My notes and `/new` for a new note. A note gets its address when it is first
+saved, and saves automatically after that.
 
 - **Formatting**: text styles (title, headings), fonts, font size, bold, italic, underline,
   strikethrough, text color, highlight, superscript and subscript, alignment, clear formatting
@@ -107,5 +117,5 @@ edited in a rich-text editor and saved automatically.
 The editor is built on [TipTap](https://tiptap.dev). Its bundle is checked in at
 `public/vendor/editor.js`; after changing `src/editor.js`, rebuild it with `npm run build:editor`.
 
-Run `schema.sql` once to create the `notes` and `note_versions` tables. Notes written before
+Notes written before
 the rich-text editor are converted from plain text or Markdown when they are opened.
