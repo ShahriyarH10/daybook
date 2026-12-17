@@ -7,8 +7,9 @@ database on [Neon](https://neon.tech) and serverless API functions on
 ## Who can see what
 
 - **Tasks, journal and notes from before random addresses** open only with the owner's password.
-- **New notes** need no sign-in. Each gets a long random address, and that address is the key:
-  anyone who has the edit link can read, change or delete the note, unless it has a password.
+- **New notes** need no sign-in. The address is the key: anyone who has or guesses the edit link
+  can read, change or delete the note, unless it has a password. A note gets a long random
+  address, or a name its writer chooses (`/n/party-plan`) — chosen names are easy to guess.
 - **View-only links** (`/s/<id>`) show a note without allowing edits. They work even when the
   note has a password.
 - No page or API lists notes. "My notes" (`/n`) is a list kept in each person's browser, so
@@ -109,7 +110,9 @@ needed.
 ## Documents
 
 Open `/n` for My notes and `/new` for a new note. A note gets its address when it is first
-saved, and saves automatically after that.
+saved, and saves automatically after that. To choose the address, type a name in the `/n/` box
+under the title, or open `/n/<name>` and click **Start a note here**. Typing another name on a
+saved note offers to copy it there.
 
 - **Formatting**: text styles (title, headings), fonts, font size, bold, italic, underline,
   strikethrough, text color, highlight, superscript and subscript, alignment, clear formatting

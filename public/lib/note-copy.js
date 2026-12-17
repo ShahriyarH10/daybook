@@ -10,6 +10,7 @@ export const markSent = (storage, slug) => storage.removeItem('note-unsent:' + s
 export function unsentCopy(storage, slug, note) {
   const base = storage.getItem('note-unsent:' + slug), content = storage.getItem('note:' + slug);
   if (base === null || content === null || content === note.content) return null;
+  if (base === '0' && !content) return null;   // left by older versions when a locked note was closed
   return { content, changedElsewhere: Number(base) !== note.updated };
 }
 

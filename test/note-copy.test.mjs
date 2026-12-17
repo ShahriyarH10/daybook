@@ -20,3 +20,16 @@ test('sent, identical or unmarked copies are ignored', () => {
   assert.equal(unsentCopy(storage, 'b', { content: 'x', updated: 1 }), null);
 });
 test('full storage is reported', () => assert.equal(keepCopy({ setItem() { throw new Error('full'); } }, 'a', 'x', 1), false));
+test('an empty copy from a page that never loaded the note is not unsent text', () => {
+  const m = new Map(), storage = { getItem: k => m.has(k) ? m.get(k) : null, setItem: (k, v) => m.set(k, String(v)) };
+  keepCopy(storage, 'a', '', 0);
+  assert.equal(unsentCopy(storage, 'a', { content: 'real', updated: 9 }), null);
+  keepCopy(storage, 'a', 'typed offline', 0);
+  assert.equal(unsentCopy(storage, 'a', { content: 'real', updated: 9 }).content, 'typed offline');
+});
+
+test('notes never ask which version to keep, and never save before loading', async () => {
+  const src = (await import('node:fs')).readFileSync(new URL('../public/note.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(src, /Keep mine|Load theirs/);
+  assert.match(src, /if \(readOnly \|\| viewing \|\| !ready\) return false;/);
+});

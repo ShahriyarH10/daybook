@@ -20,12 +20,43 @@ const row = async slug => (await db.query('SELECT * FROM notes WHERE slug = $1',
 const count = async () => (await db.query('SELECT count(*)::int AS n FROM notes')).rows[0].n;
 
 test('new notes get a random address', async () => {
-  const r = await call(create, { method: 'POST', body: { content: '<p>hi</p>', slug: 'mine', owner_only: true } });
+  const r = await call(create, { method: 'POST', body: { content: '<p>hi</p>', owner_only: true } });
   assert.equal(r.status, 201);
   assert.match(r.body.slug, /^[0-9a-f]{32}$/);
   assert.equal(r.body.private, false);
   assert.equal((await row(r.body.slug)).owner_only, false);
   assert.notEqual((await make()).slug, r.body.slug);
+});
+
+const named = (slug, content = '<p>mine</p>') => call(create, { method: 'POST', body: { content, slug } });
+
+test('anyone can make a note at a name they choose', async () => {
+  const r = await named('Party-Plan');
+  assert.equal(r.status, 201);
+  assert.equal(r.body.slug, 'party-plan');
+  assert.equal(r.body.private, false);
+  assert.equal((await at('party-plan')).body.content, '<p>mine</p>');
+});
+
+test('a name already in use is refused and left alone', async () => {
+  await named('party-plan');
+  const r = await named('party-plan', '<p>theirs</p>');
+  assert.equal(r.status, 409);
+  assert.deepEqual(r.body, { error: 'That name is taken', taken: true });
+  assert.equal((await row('party-plan')).content, '<p>mine</p>');
+});
+
+test("a private note's name can't be claimed, and nothing of it comes back", async () => {
+  const before = await row('shopping');
+  const r = await named('shopping');
+  assert.equal(r.status, 409);
+  assert.deepEqual(r.body, { error: 'That name is taken', taken: true });
+  assert.deepEqual(await row('shopping'), before);
+});
+
+test('unusable names are refused, including ones shaped like random addresses', async () => {
+  for (const slug of ['', 'has space', '../up', '-lead', 'x'.repeat(65), UNKNOWN, {}, 7]) assert.equal((await named(slug)).status, 400, String(slug));
+  assert.equal(await count(), 1);
 });
 
 test('empty, non-text and oversized notes are refused', async () => {

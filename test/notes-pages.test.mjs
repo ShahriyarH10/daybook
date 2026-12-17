@@ -13,9 +13,18 @@ test('routes', () => {
 
 test('addresses typed with a final slash still open', () => assert.equal(JSON.parse(read('vercel.json')).trailingSlash, false));
 
-test('no guessable addresses', () => {
+test('addresses the app makes up are not guessed in the browser', () => {
   assert.doesNotMatch(read('public/note.js'), /Math\.random/);
-  assert.doesNotMatch(read('public/note.html'), /id="slug"/);
+});
+
+test("the note's address can be edited", () => {
+  assert.match(read('public/note.html'), /<input id="slug"/);
+});
+
+test('typed names become usable addresses', async () => {
+  const { cleanName } = await import('../public/lib/note-name.js');
+  for (const [typed, name] of [['party-plan', 'party-plan'], ['  My Trip 2027 ', 'my-trip-2027'], ['todo_list', 'todo_list'], ['A', 'a']]) assert.equal(cleanName(typed), name, typed);
+  for (const typed of ['', '   ', '../up', 'a/b', '-lead', 'x'.repeat(65), 'f'.repeat(32), 'caf\u00e9', null]) assert.equal(cleanName(typed), null, String(typed));
 });
 
 test('logo goes to My notes, and no note page has inline scripts', () => {

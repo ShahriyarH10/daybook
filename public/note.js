@@ -2,18 +2,24 @@ import { createEditor, markdownToHtml } from '/vendor/editor.js';
 import { listNotes, rememberNote, forgetNote } from '/lib/my-notes.js';
 import { lockWithOtherTabs, answerUnsaved } from '/lib/lock.js';
 import { keepCopy, markSent, unsentCopy, passwordHeader } from '/lib/note-copy.js';
+import { cleanName } from '/lib/note-name.js';
 
 const $ = id => document.getElementById(id);
 const statusEl = $('status');
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
 
 const [, kind, key] = location.pathname.split('/');
-const readOnly = kind === 's', DRAFT = 'new-note-draft';
+const readOnly = kind === 's';
+// The name chosen for a note that isn't saved yet; null means a random address
+let wanted = kind === 'new' ? cleanName(new URLSearchParams(location.search).get('name')) : null;
+const draftKey = () => 'new-note-draft' + (wanted ? ':' + wanted : '');
 // null until the server has given a new note its address
 let slug = readOnly || kind === 'new' ? null : (key || '-').toLowerCase();
 if (readOnly) document.body.classList.add('readonly');
 
 let note = null, lastSaved = '', saveTimer = null, saving = false, dirty = false, viewing = null, current = '', lastKey = 0;
+// False until the note's text is in the editor, so an empty editor is never mistaken for an edit
+let ready = readOnly || kind === 'new';
 // Set when saving can't work until the page is reloaded or Daybook is unlocked
 let halted = '', leaving = false, deleted = false;
 let password = sessionStorage.getItem('pw:' + slug) || '';
@@ -442,18 +448,18 @@ async function load() {
   }
   if (kind === 'new') {
     lastSaved = html();
-    const draft = localStorage.getItem(DRAFT);   // text that couldn't be saved last time
+    const draft = localStorage.getItem(draftKey());   // text that couldn't be saved last time
     if (draft) { setDoc(draft); save(); }
     return;
   }
   try {
     note = await api('GET');
   } catch (e) {
-    if (e.status === 404 || e.status === 400) return showMissing("This note doesn't exist or is private", 'Check the link. If it’s yours, unlock Daybook first.');
+    if (e.status === 404 || e.status === 400) return showMissing("This note doesn't exist or is private", 'Check the link. If it’s yours, unlock Daybook first.', e.status === 404 && cleanName(slug));
     if (e.status === 429) return showMissing('Too many tries', 'Wait a few minutes, then reload.');
     if (!e.locked) {
       setStatus('Offline. Showing this browser’s copy', true);
-      setDoc(await toHtml(localStorage.getItem('note:' + slug) || '')); lastSaved = html(); return;
+      setDoc(await toHtml(localStorage.getItem('note:' + slug) || '')); lastSaved = html(); ready = true; return;
     }
     $('loading').classList.add('gone');
     await ask({ title: 'This document is locked', text: 'Enter this note’s password', ok: 'Open', cancel: false,
@@ -462,23 +468,29 @@ async function load() {
   }
   setDoc(await toHtml(note.content));
   lastSaved = html();
+  ready = true;
   updatedLabel();
   const unsent = unsentCopy(localStorage, slug, note);
   if (unsent) {
     setDoc(await toHtml(unsent.content));
-    if (unsent.changedElsewhere) resolveConflict(note, {}, 'This browser has text that was never saved');
-    else { toast('Restored text that wasn’t saved last time'); save(); }
-  }
+    toast('Restored text that wasn’t saved last time');
+    save(unsent.changedElsewhere ? { force: true, snapshot: true } : {});
+  } else markSent(localStorage, slug);
   $('m-pw').querySelector('span').textContent = note.hasPassword ? 'Change or remove password' : 'Set password';
   remember();
 }
 
-function showMissing(title, text) {
-  halted = title;
-  document.querySelectorAll('.top .btn,.toolbar,.work,footer').forEach(el => el.hidden = true);
+function showMissing(title, text, name) {
+  halted = title; lastSaved = html();   // nothing to lose, so leaving must not ask
+  document.querySelectorAll('.top .btn,.addr,.toolbar,.work,footer').forEach(el => el.hidden = true);
   const box = document.createElement('main'); box.className = 'missing';
   box.innerHTML = '<h1></h1><p></p><p><a href="/n">My notes</a><a href="/">Unlock Daybook</a></p>';
   box.querySelector('h1').textContent = title; box.querySelector('p').textContent = text;
+  if (name) {
+    const a = document.createElement('a'); a.className = 'btn btn-accent';
+    a.href = '/new?name=' + name; a.textContent = 'Start a note here';
+    box.querySelector('p').after(a);
+  }
   document.querySelector('.top').after(box);
   $('doc-title').textContent = ''; document.title = 'Daybook';
 }
@@ -486,28 +498,28 @@ function showMissing(title, text) {
 // Text for a note that isn't on the server waits for the next new note, so it isn't stranded
 function keepLocal(content) {
   if (slug && !deleted) return keepCopy(localStorage, slug, content, note ? note.updated : 0);
-  try { localStorage.setItem(DRAFT, content); return true; } catch { return false; }
+  try { localStorage.setItem(draftKey(), content); return true; } catch { return false; }
 }
 
 // Resolves to true once the current text is on the server
 async function save(extra = {}) {
-  if (readOnly || viewing) return false;
+  if (readOnly || viewing || !ready) return false;
   clearTimeout(saveTimer); saveTimer = null;
   if (saving) { dirty = true; return false; }
   const snapshotHtml = html(), content = isEmptyDoc() ? '' : snapshotHtml;
   if (halted) { keepLocal(content); setStatus(halted, true); return false; }
-  if (!slug && !content) { lastSaved = snapshotHtml; localStorage.removeItem(DRAFT); setStatus(''); return false; }
+  if (!slug && !content) { lastSaved = snapshotHtml; localStorage.removeItem(draftKey()); setStatus(''); return false; }
   saving = true; dirty = false; setStatus('Saving…');
   if (slug) keepLocal(content);
   let retry = 0, ok = false;
   try {
     if (slug) note = await api('PUT', { content, baseUpdated: note ? note.updated : 0, ...extra });
     else {
-      note = await api('POST', { content });
-      slug = note.slug;
+      note = await api('POST', wanted ? { content, slug: wanted } : { content });
+      localStorage.removeItem(draftKey());
+      slug = note.slug; wanted = null;
       history.replaceState(null, '', '/n/' + slug);
-      localStorage.removeItem(DRAFT);
-      showActions();
+      showActions(); showAddress();
     }
     ok = true; lastSaved = snapshotHtml;
     if (localStorage.getItem('note:' + slug) === content) markSent(localStorage, slug);
@@ -517,9 +529,10 @@ async function save(extra = {}) {
     }
     setStatus(html() === snapshotHtml ? 'Saved' : 'Editing…'); updatedLabel(); remember();
   } catch (e) {
-    if (e.status === 409 && e.data && e.data.note) { saving = false; return resolveConflict(e.data.note, extra); }
+    if (e.status === 409 && e.data && e.data.note) { saving = false; return save({ ...extra, force: true, snapshot: true }); }   // this text wins; theirs goes to history
     const kept = keepLocal(content);
-    if (e.status === 404 && note && note.private) { setStatus('Locked. Unlock Daybook in another tab to save', true); retry = 15000; }
+    if (e.data && e.data.taken) { halted = `/n/${wanted} is taken. Type another name`; setStatus(halted, true); }
+    else if (e.status === 404 && note && note.private) { setStatus('Locked. Unlock Daybook in another tab to save', true); retry = 15000; }
     else if (e.status === 404) {
       deleted = true; keepLocal(content);
       localStorage.removeItem('note:' + slug); markSent(localStorage, slug);
@@ -543,18 +556,6 @@ async function saveNow(extra) {
   return save(extra);
 }
 
-async function resolveConflict(theirs, extra, title = 'This document changed somewhere else') {
-  setStatus('Changed elsewhere', true);
-  const keep = await ask({ title,
-    text: 'It was saved from another tab or device at ' + new Date(theirs.updated).toLocaleTimeString([], { timeStyle: 'short' }) +
-      '. Keep your version, or load theirs? Whichever you don’t keep stays in version history',
-    type: 'none', ok: 'Keep mine', cancelLabel: 'Load theirs' });
-  if (keep !== null) return save({ ...extra, force: true, snapshot: true });
-  try { localStorage.setItem('note-discarded:' + slug, html()); } catch {}
-  markSent(localStorage, slug);
-  note = theirs; setDoc(await toHtml(theirs.content)); lastSaved = html(); updatedLabel(); setStatus('Loaded latest');
-}
-
 // live refresh: pick up edits made elsewhere while this tab is idle
 setInterval(async () => {
   if (readOnly || halted || !note || document.hidden || saving || saveTimer || viewing || dialogOpen() || html() !== lastSaved || Date.now() - lastKey < 5000) return;
@@ -571,12 +572,54 @@ setInterval(async () => {
   }
 }, 15000);
 
-window.addEventListener('beforeunload', e => { if (!readOnly && !viewing && !leaving && !(halted && html() === lastSaved) && (saveTimer || saving || html() !== lastSaved)) { save(); e.preventDefault(); } });
+window.addEventListener('beforeunload', e => { if (ready && !readOnly && !viewing && !leaving && !(halted && html() === lastSaved) && (saveTimer || saving || html() !== lastSaved)) { save(); e.preventDefault(); } });
 
 // Locking Daybook in another tab closes private notes here too
 lockWithOtherTabs(window, () => { if (note && note.private) { leaving = true; location.reload(); } });
 
 answerUnsaved(() => !!(note && note.private) && html() !== lastSaved);
+
+// ── the note's address ──
+const addr = $('slug');
+function showAddress() { $('addr').hidden = readOnly; addr.value = slug || wanted || ''; }
+async function changeAddress() {
+  const name = cleanName(addr.value);
+  if (!slug) {   // not saved yet: the name is where the first save will go
+    if (!name && addr.value.trim()) { showAddress(); return toast('Use letters, numbers, - and _'); }
+    while (saving) await new Promise(r => setTimeout(r, 50));
+    if (slug) return showAddress();
+    localStorage.removeItem(draftKey());
+    wanted = name; halted = '';
+    history.replaceState(null, '', '/new' + (name ? '?name=' + name : ''));
+    showAddress();
+    if (!isEmptyDoc()) save();
+    return;
+  }
+  if (name === slug) return showAddress();
+  if (!name) { showAddress(); return toast('Use letters, numbers, - and _'); }
+  if (viewing) { showAddress(); return toast('Go back to the current version first'); }
+  const copyIt = isEmptyDoc() ? null : await ask({ title: 'Go to /n/' + name, type: 'none', ok: 'Copy it there', cancelLabel: 'Just open',
+    text: 'Copy this note to that address, or just open whatever is there? Anyone who types the address will be able to read and edit the copy.' +
+      (note && note.private ? ' This note is private, but the copy won’t be.' : '') +
+      (note && note.hasPassword ? ' The copy won’t have this note’s password.' : '') });
+  if ((saveTimer || saving || html() !== lastSaved) && !(await saveNow())) { showAddress(); return toast('Not saved yet. Try again in a moment'); }
+  if (copyIt !== null) {
+    try {
+      const r = await fetch('/api/notes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content: html(), slug: name }) });
+      if (r.status === 409) { showAddress(); return toast(`/n/${name} is taken. Pick another name`); }
+      if (!r.ok) throw new Error();
+    } catch { showAddress(); return toast('Could not copy'); }
+  }
+  leaving = true;
+  location.href = '/n/' + name;
+}
+addr.onchange = changeAddress;
+addr.onkeydown = e => {
+  if (e.key === 'Enter') { e.preventDefault(); addr.blur(); }
+  if (e.key === 'Escape') { showAddress(); addr.blur(); }
+};
+// coming back with the Back button shows this page as it was left
+window.addEventListener('pageshow', e => { if (e.persisted) { leaving = false; showAddress(); } });
 
 // ── password, delete ──
 $('m-pw').onclick = async () => {
@@ -661,7 +704,7 @@ document.addEventListener('keydown', e => {
   else if (e.key === 'Escape') { closePops(); closeFind(); closeHistory(); }
 });
 
-showActions(); renderRecent();
+showActions(); showAddress(); renderRecent();
 load().catch(() => setStatus('Could not open this document', true)).finally(() => {
   $('loading').classList.add('gone'); refreshInfo(); refreshToolbar();
   if (!readOnly && !halted) editor.commands.focus('end');
