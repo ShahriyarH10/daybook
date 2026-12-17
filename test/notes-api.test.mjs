@@ -22,7 +22,7 @@ const count = async () => (await db.query('SELECT count(*)::int AS n FROM notes'
 test('new notes get a random address', async () => {
   const r = await call(create, { method: 'POST', body: { content: '<p>hi</p>', owner_only: true } });
   assert.equal(r.status, 201);
-  assert.match(r.body.slug, /^[0-9a-f]{32}$/);
+  assert.match(r.body.slug, /^(?=.*[0-9])(?=.*[a-z])[a-z0-9]{8}$/);
   assert.equal(r.body.private, false);
   assert.equal((await row(r.body.slug)).owner_only, false);
   assert.notEqual((await make()).slug, r.body.slug);
@@ -179,4 +179,20 @@ test('notes from before this change become private', async () => {
   await db.exec('ALTER TABLE notes DROP COLUMN owner_only');
   await db.exec(SCHEMA);
   assert.equal((await row('shopping')).owner_only, true);
+});
+
+test('a blank note gets its link before anything is written', async () => {
+  const r = await call(create, { method: 'POST', body: { blank: true } });
+  assert.equal(r.status, 201);
+  assert.match(r.body.slug, /^(?=.*[0-9])(?=.*[a-z])[a-z0-9]{8}$/);
+  assert.equal(r.body.content, '');
+  assert.equal((await at(r.body.slug)).status, 200);
+  assert.equal((await at(r.body.slug, 'PUT', { content: '<p>first words</p>', baseUpdated: r.body.updated })).body.content, '<p>first words</p>');
+});
+
+test('blank notes are only made at random links, and count toward the hourly limit', async () => {
+  assert.equal((await call(create, { method: 'POST', body: { blank: true, slug: 'squat' } })).status, 400);
+  assert.equal(await count(), 1);
+  for (let i = 0; i < 30; i++) assert.equal((await call(create, { method: 'POST', body: { blank: true } })).status, 201);
+  assert.equal((await call(create, { method: 'POST', body: { blank: true } })).status, 429);
 });

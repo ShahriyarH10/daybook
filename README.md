@@ -8,7 +8,7 @@ database on [Neon](https://neon.tech) and serverless API functions on
 
 - **Tasks, journal and notes from before random addresses** open only with the owner's password.
 - **New notes** need no sign-in. The address is the key: anyone who has or guesses the edit link
-  can read, change or delete the note, unless it has a password. A note gets a long random
+  can read, change or delete the note, unless it has a password. A note gets a random 8-character
   address, or a name its writer chooses (`/n/party-plan`) — chosen names are easy to guess.
 - **View-only links** (`/s/<id>`) show a note without allowing edits. They work even when the
   note has a password.
@@ -109,8 +109,8 @@ needed.
 
 ## Documents
 
-Open `/n` for My notes and `/new` for a new note. A note gets a random address when it is first
-saved, and saves automatically after that. The address is the note's title. To rename it, click
+Open `/n` for My notes and `/new` for a new note. A new note gets a short random address like
+`a7k39x2m` as soon as it opens, and saves automatically. The address is the note's title. To rename it, click
 it in the top bar, type a name and press Enter; every earlier link keeps opening the note. You
 can also choose the name up front, or open `/n/<name>` and click **Start a note here**.
 

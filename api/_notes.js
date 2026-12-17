@@ -1,4 +1,4 @@
-import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
+import { randomBytes, randomInt, scryptSync, timingSafeEqual } from 'node:crypto';
 import { sql } from './_db.js';
 
 // Postgres for "no such table": the code is live but schema.sql hasn't been re-run yet
@@ -53,8 +53,14 @@ export function checkPassword(pw, stored) {
 }
 
 export const newShareId = () => randomBytes(9).toString('base64url');
-// The address is the key to a note, so it has to be unguessable
-export const newSlug = () => randomBytes(16).toString('hex');
+// A short link like a7k39x2m: always both letters and numbers
+export function newSlug() {
+  const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
+  let slug;
+  do slug = Array.from({ length: 8 }, () => chars[randomInt(chars.length)]).join('');
+  while (!/[0-9]/.test(slug) || !/[a-z]/.test(slug));
+  return slug;
+}
 
 export function rowToNote(row, { owner = true } = {}) {
   return {

@@ -3,9 +3,10 @@ import { sameOrigin } from './_auth.js';
 import { take, NEW_NOTE } from './_limits.js';
 import { SLUG_RE, MAX_LEN, newShareId, newSlug, noNamesYet, rowToNote } from './_notes.js';
 
-async function insertAt(slug, content, chosen) {
+// Undefined when the address is taken, including as another note's current or former name
+async function insertAt(slug, content) {
   const now = Date.now(), shareId = newShareId();
-  if (chosen) try {
+  try {
     // Claims the name in the same statement, so a rename can't take it at the same moment
     const [row] = await sql`
       WITH n AS (
@@ -29,7 +30,7 @@ async function insertAt(slug, content, chosen) {
   return row;
 }
 
-// Shaped like newSlug(). Nobody may pick one, or they could take over a deleted note's link.
+// The shape of the first random links. Nobody may pick one, or they could take over a deleted note's link.
 const RANDOM_RE = /^[0-9a-f]{32}$/;
 
 // Creates a note, at the name the visitor chose or else at a random address.
@@ -41,17 +42,22 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed' });
   }
   if (!sameOrigin(req, res)) return;
-  const content = req.body?.content;
-  if (typeof content !== 'string' || !content.trim()) return res.status(400).json({ error: 'Note is empty' });
+  // blank: a new note that wants its link before anything is written
+  const blank = req.body?.blank === true && req.body.slug === undefined;
+  const content = blank ? '' : req.body?.content;
+  if (typeof content !== 'string' || (!blank && !content.trim())) return res.status(400).json({ error: 'Note is empty' });
   if (content.length > MAX_LEN) return res.status(413).json({ error: 'Note is too long' });
-  let slug = newSlug();
+  let slug = null;   // null = pick a random one
   if (req.body.slug !== undefined) {
     slug = typeof req.body.slug === 'string' ? req.body.slug.toLowerCase() : '';
     if (!SLUG_RE.test(slug) || RANDOM_RE.test(slug)) return res.status(400).json({ error: 'Invalid note name' });
   }
   try {
     if (!(await take(req, ...NEW_NOTE))) return res.status(429).json({ error: 'Too many new notes' });
-    const row = await insertAt(slug, content, req.body.slug !== undefined);
+    let row;
+    if (slug) row = await insertAt(slug, content);
+    else for (let tries = 0; !row && tries < 5; tries++) row = await insertAt(newSlug(), content);
+    if (!row && !slug) throw new Error('No free random address');
     if (!row) return res.status(409).json({ error: 'That name is taken', taken: true });
     return res.status(201).json(rowToNote(row));
   } catch (err) {

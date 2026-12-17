@@ -463,6 +463,7 @@ async function load() {
     lastSaved = html();
     const draft = localStorage.getItem(draftKey());   // text that couldn't be saved last time
     if (draft) { setDoc(draft); save(); }
+    else if (!wanted) await createBlank();
     return;
   }
   try {
@@ -492,6 +493,21 @@ async function load() {
   } else markSent(localStorage, slug);
   $('m-pw').querySelector('span').textContent = note.hasPassword ? 'Change or remove password' : 'Set password';
   remember();
+}
+
+// A new note gets its random link straight away, so it can be copied before anything is written
+async function createBlank() {
+  saving = true;   // a save now would make a second note
+  try {
+    note = await api('POST', { blank: true });
+    slug = note.slug;
+    history.replaceState(null, '', '/n/' + slug);
+    showActions(); showAddress(); updatedLabel(); remember();
+  } catch {   // offline or over the limit: the link comes with the first save instead
+  } finally {
+    saving = false;
+    if (dirty || html() !== lastSaved) save();
+  }
 }
 
 function showMissing(title, text, name) {

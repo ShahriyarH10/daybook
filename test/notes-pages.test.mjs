@@ -27,6 +27,11 @@ test('editing the link renames the note instead of copying it', () => {
   assert.doesNotMatch(src, /Copy it there/);
 });
 
+test('a new note asks for its link as soon as it opens', () => {
+  assert.match(read('public/note.js'), /api\('POST', \{ blank: true \}\)/);
+  assert.doesNotMatch(read('public/note.html'), /choose-a-name/);
+});
+
 test('typed names become usable addresses', async () => {
   const { cleanName } = await import('../public/lib/note-name.js');
   for (const [typed, name] of [['party-plan', 'party-plan'], ['  My Trip 2027 ', 'my-trip-2027'], ['todo_list', 'todo_list'], ['A', 'a']]) assert.equal(cleanName(typed), name, typed);

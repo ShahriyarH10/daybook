@@ -54,6 +54,16 @@ test('copies of notes from before random addresses are cleared too', () => {
   assert.deepEqual(Object.keys(storage).filter(k => storage.getItem(k) === 'x').sort(), ['new-note-draft', 'note:' + hex, 'other']);
 });
 
+test('locking keeps copies of public notes at short random links, and nothing else that short', () => {
+  rememberNote(storage, { slug: 'a7k39x2m', title: 'a7k39x2m', updated: 1, private: false });
+  rememberNote(storage, { slug: 'b4n81q6z', title: 'b4n81q6z', updated: 1, private: true });
+  rememberNote(storage, { slug: 'shopping', title: 'shopping', updated: 1, private: false });
+  const kept = ['note:a7k39x2m', 'note-unsent:a7k39x2m'];
+  for (const k of [...kept, 'note:b4n81q6z', 'note:shopping', 'note:c9d2e5f7']) storage.setItem(k, 'x');
+  clearPrivateData(storage);
+  assert.deepEqual(Object.keys(storage).filter(k => storage.getItem(k) === 'x').sort(), kept.sort());
+});
+
 test('my-notes', () => {
   storage.setItem('recent-notes', '["a","b"]');
   assert.deepEqual(listNotes(storage).map(n => [n.slug, n.title]), [['a', 'a'], ['b', 'b']]);

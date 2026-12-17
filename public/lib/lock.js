@@ -32,8 +32,13 @@ export function clearPrivateData(storage) {
     storage.removeItem('note:' + n.slug); storage.removeItem('note-discarded:' + n.slug); storage.removeItem('note-unsent:' + n.slug);
     sessionStorage.removeItem('pw:' + n.slug);
   }
-  // Every note from before random addresses is private, whether or not this browser's list says so
-  for (const k of Object.keys(storage)) if (/^note(-discarded|-unsent)?:(?![0-9a-f]{32}$)/.test(k)) storage.removeItem(k);
+  // Every note from before random addresses is private, whether or not this browser's list says so.
+  // A short random link could also be an old note's name, so those are kept only if listed as public.
+  const open = new Set(listNotes(storage).filter(n => !n.private && /^(?=.*\d)(?=.*[a-z])[a-z0-9]{8}$/.test(n.slug)).map(n => n.slug));
+  for (const k of Object.keys(storage)) {
+    const m = /^note(?:-discarded|-unsent)?:(.*)$/.exec(k);
+    if (m && !/^[0-9a-f]{32}$/.test(m[1]) && !open.has(m[1])) storage.removeItem(k);
+  }
   hidePrivateTitles(storage);
 }
 
