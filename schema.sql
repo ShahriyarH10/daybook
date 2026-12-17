@@ -67,3 +67,11 @@ CREATE TABLE IF NOT EXISTS owner_password (
   hash     TEXT,
   version  INTEGER NOT NULL
 );
+
+-- Renamed notes. slug never changes; name is what the note's link says now (NULL = still slug).
+-- note_names holds every name a note has had, so its earlier links keep working.
+ALTER TABLE notes ADD COLUMN IF NOT EXISTS name TEXT;
+CREATE TABLE IF NOT EXISTS note_names (
+  name  TEXT PRIMARY KEY,
+  slug  TEXT NOT NULL REFERENCES notes(slug) ON DELETE CASCADE
+);

@@ -21,6 +21,12 @@ test("the note's address can be edited", () => {
   assert.match(read('public/note.html'), /<input id="slug"/);
 });
 
+test('editing the link renames the note instead of copying it', () => {
+  const src = read('public/note.js');
+  assert.match(src, /\{ rename: name \}/);
+  assert.doesNotMatch(src, /Copy it there/);
+});
+
 test('typed names become usable addresses', async () => {
   const { cleanName } = await import('../public/lib/note-name.js');
   for (const [typed, name] of [['party-plan', 'party-plan'], ['  My Trip 2027 ', 'my-trip-2027'], ['todo_list', 'todo_list'], ['A', 'a']]) assert.equal(cleanName(typed), name, typed);
@@ -34,15 +40,17 @@ test('logo goes to My notes, and no note page has inline scripts', () => {
   }
 });
 
-test('titles are shown as text', async () => {
+test('My notes shows each note by its link, as text', async () => {
   const { window } = new JSDOM('<ul id="x"></ul>');
   globalThis.document = window.document;
   const { renderNotes } = await import('../public/notes.js');
-  const ul = document.getElementById('x'), title = '<img src=x onerror=alert(1)>';
-  renderNotes(ul, [{ slug: 'a"b', title, updated: 5, private: false }], () => {});
+  const ul = document.getElementById('x');
+  renderNotes(ul, [{ slug: 'party-plan', title: 'Buy cake', updated: 5, private: false }], () => {});
+  assert.equal(ul.querySelector('a').textContent, '/n/party-plan');
+  renderNotes(ul, [{ slug: 'a"b<img src=x onerror=alert(1)>', title: 'x', updated: 5, private: false }], () => {});
   assert.equal(ul.querySelector('img'), null);
-  assert.equal(ul.querySelector('a').textContent, title);
-  assert.equal(ul.querySelector('a').getAttribute('href'), '/n/a%22b');
+  assert.equal(ul.querySelector('a').textContent, '/n/a"b<img src=x onerror=alert(1)>');
+  assert.equal(ul.querySelector('a').getAttribute('href'), '/n/' + encodeURIComponent('a"b<img src=x onerror=alert(1)>'));
   renderNotes(ul, [], () => {});
   assert.equal(ul.children.length, 0);
 });

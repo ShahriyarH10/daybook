@@ -1,7 +1,33 @@
 import { sql } from './_db.js';
 import { sameOrigin } from './_auth.js';
 import { take, NEW_NOTE } from './_limits.js';
-import { SLUG_RE, MAX_LEN, newShareId, newSlug, rowToNote } from './_notes.js';
+import { SLUG_RE, MAX_LEN, newShareId, newSlug, noNamesYet, rowToNote } from './_notes.js';
+
+async function insertAt(slug, content, chosen) {
+  const now = Date.now(), shareId = newShareId();
+  if (chosen) try {
+    // Claims the name in the same statement, so a rename can't take it at the same moment
+    const [row] = await sql`
+      WITH n AS (
+        INSERT INTO notes (slug, content, share_id, owner_only, created_at, updated_at)
+        SELECT ${slug}::text, ${content}::text, ${shareId}::text, FALSE, ${now}::bigint, ${now}::bigint
+        WHERE NOT EXISTS (SELECT 1 FROM note_names WHERE name = ${slug})
+        ON CONFLICT (slug) DO NOTHING
+        RETURNING *),
+      claim AS (INSERT INTO note_names (name, slug) SELECT slug, slug FROM n)
+      SELECT * FROM n`;
+    return row;
+  } catch (err) {
+    if (err?.code === '23505') return undefined;   // someone claimed it first
+    if (!noNamesYet(err)) throw err;
+  }
+  const [row] = await sql`
+    INSERT INTO notes (slug, content, share_id, owner_only, created_at, updated_at)
+    VALUES (${slug}, ${content}, ${shareId}, FALSE, ${now}, ${now})
+    ON CONFLICT (slug) DO NOTHING
+    RETURNING *`;
+  return row;
+}
 
 // Shaped like newSlug(). Nobody may pick one, or they could take over a deleted note's link.
 const RANDOM_RE = /^[0-9a-f]{32}$/;
@@ -25,12 +51,7 @@ export default async function handler(req, res) {
   }
   try {
     if (!(await take(req, ...NEW_NOTE))) return res.status(429).json({ error: 'Too many new notes' });
-    const now = Date.now();
-    const [row] = await sql`
-      INSERT INTO notes (slug, content, share_id, owner_only, created_at, updated_at)
-      VALUES (${slug}, ${content}, ${newShareId()}, FALSE, ${now}, ${now})
-      ON CONFLICT (slug) DO NOTHING
-      RETURNING *`;
+    const row = await insertAt(slug, content, req.body.slug !== undefined);
     if (!row) return res.status(409).json({ error: 'That name is taken', taken: true });
     return res.status(201).json(rowToNote(row));
   } catch (err) {

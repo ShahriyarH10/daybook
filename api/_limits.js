@@ -4,6 +4,7 @@ import { sql } from './_db.js';
 
 export const WRONG_PW = ['password', 10, 15 * 60_000];
 export const NEW_NOTE = ['create', 30, 60 * 60_000];
+export const RENAME = ['rename', 30, 60 * 60_000];
 const KEEP = 23 * 60 * 60_000;
 
 // One IPv6 customer gets at least a /64, so count the whole network, not each address in it

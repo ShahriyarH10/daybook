@@ -5,7 +5,7 @@ const when = t => t ? 'Edited ' + new Date(t).toLocaleDateString([], { dateStyle
 export function renderNotes(ul, notes, act) {
   ul.replaceChildren(...notes.map(n => {
     const li = document.createElement('li'), a = document.createElement('a'), meta = document.createElement('span');
-    a.href = '/n/' + encodeURIComponent(n.slug); a.textContent = n.title || 'Untitled';
+    a.href = '/n/' + encodeURIComponent(n.slug); a.textContent = '/n/' + n.slug;
     meta.className = 'meta'; meta.textContent = [n.private ? 'Private' : '', when(n.updated)].filter(Boolean).join(' · ');
     const button = (text, what) => { const b = document.createElement('button'); b.className = 'btn'; b.textContent = text; b.onclick = () => act(what, n); return b; };
     li.append(a, meta, button('Copy link', 'copy'), button('Remove from list', 'remove'));

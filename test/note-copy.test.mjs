@@ -1,7 +1,7 @@
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
-import { keepCopy, markSent, unsentCopy } from '../public/lib/note-copy.js';
+import { keepCopy, markSent, moveCopy, unsentCopy } from '../public/lib/note-copy.js';
 
 let storage;
 beforeEach(() => { storage = new JSDOM('', { url: 'https://daybook.test/' }).window.localStorage; });
@@ -32,4 +32,18 @@ test('notes never ask which version to keep, and never save before loading', asy
   const src = (await import('node:fs')).readFileSync(new URL('../public/note.js', import.meta.url), 'utf8');
   assert.doesNotMatch(src, /Keep mine|Load theirs/);
   assert.match(src, /if \(readOnly \|\| viewing \|\| !ready\) return false;/);
+});
+
+test('unsent text follows a note to its new name', () => {
+  keepCopy(storage, 'old', 'typed offline', 5);
+  moveCopy(storage, 'old', 'party-plan');
+  assert.equal(unsentCopy(storage, 'party-plan', { content: 'server', updated: 5 }).content, 'typed offline');
+  assert.equal(storage.length, 2);
+  assert.equal(storage.getItem('note:old'), null);
+});
+test('moving a sent copy does not mark it unsent', () => {
+  storage.setItem('note:old', 'sent');
+  moveCopy(storage, 'old', 'new-name');
+  assert.equal(storage.getItem('note:new-name'), 'sent');
+  assert.equal(storage.getItem('note-unsent:new-name'), null);
 });

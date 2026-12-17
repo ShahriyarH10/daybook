@@ -1,7 +1,7 @@
 import { createEditor, markdownToHtml } from '/vendor/editor.js';
 import { listNotes, rememberNote, forgetNote } from '/lib/my-notes.js';
 import { lockWithOtherTabs, answerUnsaved } from '/lib/lock.js';
-import { keepCopy, markSent, unsentCopy, passwordHeader } from '/lib/note-copy.js';
+import { keepCopy, markSent, moveCopy, unsentCopy, passwordHeader } from '/lib/note-copy.js';
 import { cleanName } from '/lib/note-name.js';
 
 const $ = id => document.getElementById(id);
@@ -60,18 +60,31 @@ const dialogOpen = () => $('dlg').classList.contains('open');
 
 // ── this browser's notes ──
 function remember() {
-  rememberNote(localStorage, { slug, title: docTitle(), updated: note.updated, private: note.private });
+  rememberNote(localStorage, { slug, title: slug, updated: note.updated, private: note.private });
   showTitle(); renderRecent();
 }
+// A note's link is its title
 function showTitle() {
-  const t = slug || !isEmptyDoc() ? docTitle() : 'New note';
-  $('doc-title').textContent = t; document.title = t + ' · Daybook';
+  if (readOnly) return;
+  $('doc-title').parentElement.hidden = true;
+  document.title = (slug ? '/n/' + slug : wanted ? '/n/' + wanted : 'New note') + ' · Daybook';
+}
+// A renamed note answers with its current address, even when asked at an old one
+function adopt(address) {
+  if (!address || address === slug) return;
+  const from = slug; slug = address;
+  try { moveCopy(localStorage, from, slug); } catch {}
+  forgetNote(localStorage, from);
+  sessionStorage.removeItem('pw:' + from);
+  if (password) sessionStorage.setItem('pw:' + slug, password);
+  history.replaceState(null, '', '/n/' + slug);
+  showAddress();
 }
 function renderRecent() {
   const list = listNotes(localStorage).filter(n => n.slug !== slug).slice(0, 6);
   $('recent-wrap').hidden = !list.length || readOnly; $('recent').innerHTML = '';
   const link = (href, text) => { const a = document.createElement('a'); a.className = 'it'; a.href = href; a.textContent = text; $('recent').appendChild(a); };
-  list.forEach(n => link('/n/' + encodeURIComponent(n.slug), n.title));
+  list.forEach(n => link('/n/' + encodeURIComponent(n.slug), '/n/' + n.slug));
   link('/n', 'All notes');
 }
 // Sharing, password, history and delete need a note that exists
@@ -466,6 +479,7 @@ async function load() {
       validate: async v => { password = v; try { note = await api('GET'); return ''; } catch (e) { return e.status === 429 ? 'Too many tries. Wait a few minutes' : e.locked ? 'Wrong password' : 'Can’t connect. Try again'; } } });
     sessionStorage.setItem('pw:' + slug, password);
   }
+  adopt(note.slug);
   setDoc(await toHtml(note.content));
   lastSaved = html();
   ready = true;
@@ -513,7 +527,7 @@ async function save(extra = {}) {
   if (slug) keepLocal(content);
   let retry = 0, ok = false;
   try {
-    if (slug) note = await api('PUT', { content, baseUpdated: note ? note.updated : 0, ...extra });
+    if (slug) { note = await api('PUT', { content, baseUpdated: note ? note.updated : 0, ...extra }); adopt(note.slug); }
     else {
       note = await api('POST', wanted ? { content, slug: wanted } : { content });
       localStorage.removeItem(draftKey());
@@ -563,7 +577,7 @@ setInterval(async () => {
     const fresh = await api('GET', null, '?since=' + (note.updated || 0));
     if (!fresh || fresh.updated <= note.updated || html() !== lastSaved) return;
     const { from, to } = editor.state.selection;
-    note = fresh; setDoc(await toHtml(fresh.content)); lastSaved = html();
+    note = fresh; adopt(fresh.slug); setDoc(await toHtml(fresh.content)); lastSaved = html();
     const max = editor.state.doc.content.size - 1;
     try { editor.commands.setTextSelection({ from: Math.min(from, max), to: Math.min(to, max) }); } catch {}
     updatedLabel(); remember(); toast('Updated from another device');
@@ -581,7 +595,7 @@ answerUnsaved(() => !!(note && note.private) && html() !== lastSaved);
 
 // ── the note's address ──
 const addr = $('slug');
-function showAddress() { $('addr').hidden = readOnly; addr.value = slug || wanted || ''; }
+function showAddress() { $('addr').hidden = readOnly; addr.value = slug || wanted || ''; showTitle(); }
 async function changeAddress() {
   const name = cleanName(addr.value);
   if (!slug) {   // not saved yet: the name is where the first save will go
@@ -598,20 +612,21 @@ async function changeAddress() {
   if (name === slug) return showAddress();
   if (!name) { showAddress(); return toast('Use letters, numbers, - and _'); }
   if (viewing) { showAddress(); return toast('Go back to the current version first'); }
-  const copyIt = isEmptyDoc() ? null : await ask({ title: 'Go to /n/' + name, type: 'none', ok: 'Copy it there', cancelLabel: 'Just open',
-    text: 'Copy this note to that address, or just open whatever is there? Anyone who types the address will be able to read and edit the copy.' +
-      (note && note.private ? ' This note is private, but the copy won’t be.' : '') +
-      (note && note.hasPassword ? ' The copy won’t have this note’s password.' : '') });
+  if (!note || halted) { showAddress(); return toast(halted || 'This note hasn’t loaded yet'); }
   if ((saveTimer || saving || html() !== lastSaved) && !(await saveNow())) { showAddress(); return toast('Not saved yet. Try again in a moment'); }
-  if (copyIt !== null) {
-    try {
-      const r = await fetch('/api/notes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content: html(), slug: name }) });
-      if (r.status === 409) { showAddress(); return toast(`/n/${name} is taken. Pick another name`); }
-      if (!r.ok) throw new Error();
-    } catch { showAddress(); return toast('Could not copy'); }
+  while (saving) await new Promise(r => setTimeout(r, 50));
+  saving = true;   // a save answered after the rename would put the old name back
+  try {
+    const renamed = await api('PUT', { rename: name });
+    note.slug = renamed.slug;
+    adopt(renamed.slug); remember(); toast('Renamed. The old link still works');
+  } catch (e) {
+    showAddress();
+    toast(e.data?.taken ? `/n/${name} is taken. Pick another name` : e.status === 429 ? 'Too many tries. Wait a few minutes' : 'Could not rename. Try again');
+  } finally {
+    saving = false;
+    if (dirty || html() !== lastSaved) save();
   }
-  leaving = true;
-  location.href = '/n/' + name;
 }
 addr.onchange = changeAddress;
 addr.onkeydown = e => {

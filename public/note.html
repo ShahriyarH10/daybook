@@ -27,8 +27,8 @@ svg.i{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.5;stro
 .path{color:var(--ink-f);font-size:13px;display:flex;align-items:center}
 .path span{color:var(--ink);font-size:15px;font-weight:500;max-width:32ch;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 [hidden]{display:none!important}
-.addr{display:flex;align-items:center;color:var(--ink-f);font-size:12px}
-.addr input{width:22ch;min-width:0;padding:1px 4px;border:1px solid transparent;border-radius:6px;background:none;color:var(--ink-s);outline:0;text-overflow:ellipsis;transition:border-color .15s var(--ease),background-color .15s var(--ease)}
+.addr{display:flex;align-items:center;min-width:0;color:var(--ink-f);font-size:15px}
+.addr input{width:34ch;min-width:0;padding:4px;border:1px solid transparent;border-radius:6px;background:none;color:var(--ink);font-weight:500;outline:0;text-overflow:ellipsis;transition:border-color .15s var(--ease),background-color .15s var(--ease)}
 .addr input:hover{border-color:var(--line)}
 .addr input:focus{border-color:var(--ink-f);background:var(--panel);color:var(--ink)}
 /* nothing in a note can be drawn outside it */
@@ -214,7 +214,7 @@ body.readonly .toolbar,body.readonly #b-share,body.readonly #b-new,body.readonly
   <a class="brand" href="/n">Day<span>book</span></a>
   <div class="titles">
     <div class="path"><span id="doc-title">New note</span></div>
-    <label class="addr" id="addr">/n/<input id="slug" spellcheck="false" autocomplete="off" autocapitalize="none" maxlength="64" placeholder="choose-a-name" aria-label="Note address" title="Type a name for this note's link"></label>
+    <label class="addr" id="addr">/n/<input id="slug" spellcheck="false" autocomplete="off" autocapitalize="none" maxlength="64" placeholder="choose-a-name" aria-label="Note address" title="Click to rename this note's link"></label>
   </div>
   <span class="status" id="status"></span>
   <div class="grow"></div>

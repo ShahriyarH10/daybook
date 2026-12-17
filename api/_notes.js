@@ -1,4 +1,36 @@
 import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
+import { sql } from './_db.js';
+
+// Postgres for "no such table": the code is live but schema.sql hasn't been re-run yet
+export const noNamesYet = err => err?.code === '42P01';
+
+// The note a link opens: any name it has or had, or the address it was created at
+export async function findNote(address) {
+  try {
+    const [row] = await sql`
+      SELECT * FROM notes
+      WHERE slug = COALESCE((SELECT slug FROM note_names WHERE name = ${address}), ${address})`;
+    return row;
+  } catch (err) {
+    if (!noNamesYet(err)) throw err;
+    const [row] = await sql`SELECT * FROM notes WHERE slug = ${address}`;
+    return row;
+  }
+}
+
+// Gives the note a new current name. No row back means the name belongs to another note.
+export async function renameNote(slug, name) {
+  const [row] = await sql`
+    WITH claim AS (
+      INSERT INTO note_names (name, slug)
+      SELECT ${name}::text, ${slug}::text
+      WHERE NOT EXISTS (SELECT 1 FROM notes WHERE slug = ${name} AND slug <> ${slug})
+      ON CONFLICT (name) DO UPDATE SET slug = note_names.slug WHERE note_names.slug = EXCLUDED.slug
+      RETURNING name)
+    UPDATE notes SET name = claim.name FROM claim WHERE notes.slug = ${slug}
+    RETURNING notes.*`;
+  return row;
+}
 
 export const SLUG_RE = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 // Documents are stored as HTML and may embed resized images; Vercel caps request bodies at 4.5 MB
@@ -26,7 +58,7 @@ export const newSlug = () => randomBytes(16).toString('hex');
 
 export function rowToNote(row, { owner = true } = {}) {
   return {
-    slug: owner ? row.slug : undefined,
+    slug: owner ? row.name || row.slug : undefined,
     content: row.content,
     hasPassword: !!row.password_hash,
     shareId: owner ? row.share_id : undefined,

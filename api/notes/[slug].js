@@ -1,7 +1,8 @@
 import { sql } from '../_db.js';
 import { isOwner, sameOrigin } from '../_auth.js';
-import { take, refund, WRONG_PW } from '../_limits.js';
-import { SLUG_RE, MAX_LEN, MAX_HISTORY, hashPassword, checkPassword, rowToNote } from '../_notes.js';
+import { take, refund, WRONG_PW, RENAME } from '../_limits.js';
+import { SLUG_RE, MAX_LEN, MAX_HISTORY, hashPassword, checkPassword, findNote, renameNote, rowToNote } from '../_notes.js';
+import { cleanName } from '../../public/lib/note-name.js';
 
 // True when the request may open the note; otherwise the refusal has been sent.
 // Only actual guesses count toward the limit, and correct ones are given back.
@@ -18,8 +19,8 @@ async function passwordOk(req, res, row) {
 }
 
 export default async function handler(req, res) {
-  const slug = String(req.query.slug || '').toLowerCase();
-  if (!SLUG_RE.test(slug)) return res.status(400).json({ error: 'Invalid note name' });
+  const address = String(req.query.slug || '').toLowerCase();
+  if (!SLUG_RE.test(address)) return res.status(400).json({ error: 'Invalid note name' });
   res.setHeader('Cache-Control', 'no-store');
   if (!sameOrigin(req, res)) return;
   if (!['GET', 'PUT', 'DELETE'].includes(req.method)) {
@@ -30,9 +31,10 @@ export default async function handler(req, res) {
   try {
     // Checked whether or not the note exists: private and missing must look and cost the same
     const owner = await isOwner(req);
-    const [row] = await sql`SELECT * FROM notes WHERE slug = ${slug}`;
+    const row = await findNote(address);
     if (!row || (row.owner_only && !owner)) return res.status(404).json({ error: 'Not found' });
     if (!(await passwordOk(req, res, row))) return;
+    const { slug } = row;   // the note's permanent key; address may be one of its names
 
     if (req.method === 'GET') {
       if (req.query.history) {
@@ -49,6 +51,16 @@ export default async function handler(req, res) {
       // cheap check used by live refresh
       if (req.query.since && Number(req.query.since) >= Number(row.updated_at)) return res.status(204).end();
       return res.status(200).json(rowToNote(row));
+    }
+
+    if (req.method === 'PUT' && req.body?.rename !== undefined) {
+      const name = typeof req.body.rename === 'string' ? req.body.rename.toLowerCase() : '';
+      if (!SLUG_RE.test(name) || cleanName(name) !== name) return res.status(400).json({ error: 'Invalid note name' });
+      if (!(await take(req, ...RENAME))) return res.status(429).json({ error: 'Too many renames' });
+      let renamed;
+      try { renamed = await renameNote(slug, name); } catch (err) { if (err?.code !== '23505') throw err; }
+      if (!renamed) return res.status(409).json({ error: 'That name is taken', taken: true });
+      return res.status(200).json(rowToNote(renamed));
     }
 
     if (req.method === 'PUT') {

@@ -109,10 +109,10 @@ needed.
 
 ## Documents
 
-Open `/n` for My notes and `/new` for a new note. A note gets its address when it is first
-saved, and saves automatically after that. To choose the address, type a name in the `/n/` box
-under the title, or open `/n/<name>` and click **Start a note here**. Typing another name on a
-saved note offers to copy it there.
+Open `/n` for My notes and `/new` for a new note. A note gets a random address when it is first
+saved, and saves automatically after that. The address is the note's title. To rename it, click
+it in the top bar, type a name and press Enter; every earlier link keeps opening the note. You
+can also choose the name up front, or open `/n/<name>` and click **Start a note here**.
 
 - **Formatting**: text styles (title, headings), fonts, font size, bold, italic, underline,
   strikethrough, text color, highlight, superscript and subscript, alignment, clear formatting
