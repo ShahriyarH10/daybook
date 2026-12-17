@@ -45,3 +45,16 @@ CREATE INDEX IF NOT EXISTS idx_note_versions_slug ON note_versions (slug, create
 
 -- When a task was marked done (ms epoch); NULL when open or completed before this column existed
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS completed_at BIGINT;
+
+-- Notes that only the owner can open by address. Existing notes become private;
+-- new ones are saved with FALSE explicitly.
+ALTER TABLE notes ADD COLUMN IF NOT EXISTS owner_only BOOLEAN NOT NULL DEFAULT TRUE;
+
+-- Abuse limits. visitor is a keyed hash, never a raw address. Rows are deleted within a day.
+CREATE TABLE IF NOT EXISTS rate_limits (
+  visitor       TEXT NOT NULL,
+  kind          TEXT NOT NULL,
+  window_start  BIGINT NOT NULL,
+  hits          INTEGER NOT NULL,
+  PRIMARY KEY (visitor, kind, window_start)
+);
