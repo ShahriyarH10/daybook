@@ -1,6 +1,5 @@
-import { neon } from '@neondatabase/serverless';
-
-const sql = neon(process.env.DATABASE_URL);
+import { sql } from './_db.js';
+import { requireOwner, sameOrigin } from './_auth.js';
 
 function rowToEntry(row) {
   return {
@@ -13,6 +12,8 @@ function rowToEntry(row) {
 }
 
 export default async function handler(req, res) {
+  if (!sameOrigin(req, res) || !requireOwner(req, res)) return;
+  res.setHeader('Cache-Control', 'no-store');
   try {
     if (req.method === 'GET') {
       const rows = await sql`SELECT * FROM journal_entries ORDER BY date DESC`;

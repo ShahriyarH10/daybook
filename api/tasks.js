@@ -1,10 +1,10 @@
-import { neon } from '@neondatabase/serverless';
-
+import { sql } from './_db.js';
+import { requireOwner, sameOrigin } from './_auth.js';
 import { rowToTask } from './_tasks.js';
 
-const sql = neon(process.env.DATABASE_URL);
-
 export default async function handler(req, res) {
+  if (!sameOrigin(req, res) || !requireOwner(req, res)) return;
+  res.setHeader('Cache-Control', 'no-store');
   try {
     if (req.method === 'GET') {
       const rows = await sql`SELECT * FROM tasks ORDER BY created_at DESC`;
