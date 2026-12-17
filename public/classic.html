@@ -859,6 +859,7 @@ input,select,textarea{font-family:inherit;color:var(--ink);outline:none;}
 </style>
 </head>
 <body>
+<div id="lock-msg" role="status" style="position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:999;background:var(--ink);color:white;border-radius:8px;font-size:14px;box-shadow:0 0 0 8px var(--ink)" hidden></div>
 <div class="app">
 
   <!-- ── TOPBAR ── -->
@@ -873,6 +874,7 @@ input,select,textarea{font-family:inherit;color:var(--ink);outline:none;}
         <i class="ti ti-search" id="search-icon"></i>
         <input type="text" id="inp-search" placeholder="Search">
       </div>
+      <button class="btn btn-ghost" id="b-lock" title="Lock" aria-label="Lock"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></button>
       <button class="btn btn-ink" id="btn-add-open">
         <i class="ti ti-plus"></i><span class="btn-label"> New task</span>
       </button> 
@@ -1026,6 +1028,7 @@ input,select,textarea{font-family:inherit;color:var(--ink);outline:none;}
     <span class="m-title">My tasks</span>
   </div>
   <div class="m-header-right">
+    <button class="m-icon-btn" id="m-lock" aria-label="Lock"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></button>
     <button class="m-icon-btn" id="m-search-btn" aria-label="Search">
       <i class="ti ti-search"></i>
     </button>
@@ -1206,22 +1209,26 @@ const CIRC=2*Math.PI*37;
 
 /* ── localStorage ───────────────────────────────────── */
 function lsLoad(){try{return JSON.parse(localStorage.getItem(LS_KEY)||'[]');}catch{return[];}}
-function lsSave(){try{localStorage.setItem(LS_KEY,JSON.stringify(tasks));}catch{}}
+function lsSave(){if(localStorage.getItem('daybook_locked')==='1')return;try{localStorage.setItem(LS_KEY,JSON.stringify(tasks));}catch{}}
 
 /* ── API calls: persistent outbox (shared with index.html), retried on failure ── */
 const OUTBOX='daybook_outbox_v1';
 let outbox=(()=>{try{return JSON.parse(localStorage.getItem(OUTBOX)||'[]');}catch{return[];}})(),flushing=null;
-function saveOutbox(){try{localStorage.setItem(OUTBOX,JSON.stringify(outbox));}catch{}}
+function saveOutbox(){if(localStorage.getItem('daybook_locked')==='1')return;try{localStorage.setItem(OUTBOX,JSON.stringify(outbox));}catch{}}
 function enqueue(url,method,body){outbox.push({url,method,body});saveOutbox();return flush();}
+const lockLib=import('/lib/lock.js');
 function flush(){
   return flushing??=(async()=>{
+    const {outboxAction,showLockScreen}=await lockLib;
     while(outbox.length){
       const op=outbox[0];let r;
       try{r=await fetch(op.url,{method:op.method,headers:{'Content-Type':'application/json'},body:op.body&&JSON.stringify(op.body)});}
       catch{r=null;}
-      if(!r||r.status>=500){console.warn('Daybook: offline, changes queued for retry');return false;}
+      const next=outboxAction(r&&r.status);
+      if(next==='locked'){showLockScreen({onUnlock:flush});return false;} // keep queued until unlocked
+      if(next==='retry'){console.warn('Daybook: offline, changes queued for retry');return false;}
       outbox.shift();
-      if(!r.ok&&r.status!==404)console.error('Daybook: save rejected',op,r.status);
+      if(next==='drop')console.error('Daybook: save rejected',op,r.status);
       saveOutbox();
     }
     return true;
@@ -1235,6 +1242,9 @@ const apiDel=id=>enqueue(`${API}/${id}`,'DELETE');
 
 /* ── init: load local first, then sync from remote ─── */
 async function init(){
+  const {ownerState,showLockScreen,lockWithOtherTabs}=await lockLib;
+  lockWithOtherTabs();
+  if(await ownerState()==='locked')return showLockScreen();
   tasks=lsLoad();
   render();
   mobileRender();
@@ -1865,6 +1875,10 @@ function renderMobileStats(){
 
 /* ── start ──────────────────────────────────────────── */
 setGreeting();
+$('b-lock').onclick=$('m-lock').onclick=async()=>{
+  const {lockNow}=await lockLib;
+  lockNow({flush,pending:()=>outbox.length,notify:m=>{const el=$('lock-msg');el.textContent=m;el.hidden=false;setTimeout(()=>{el.hidden=true;},4000);}});
+};
 init();
 </script>
 </body>

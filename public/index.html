@@ -166,6 +166,7 @@ button,input,select,textarea{font:inherit;color:inherit}
   <div class="date" id="date"></div>
   <div class="grow"></div>
   <label class="search glass"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" placeholder="Search" autocomplete="off" aria-label="Search tasks"></label>
+  <button class="btn btn-ghost" id="b-lock" title="Lock" aria-label="Lock"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></button>
   <button class="btn btn-ghost" id="b-journal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.4 3.6a2 2 0 0 1 2.9 2.9L7 18.8l-4 1 1-4Z"/></svg>Journal</button>
   <button class="btn btn-accent" id="b-add"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Task</button>
 </div>
@@ -210,6 +211,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { doneOnDay, insertLine } from '/lib/done-today.js';
+import { outboxAction, ownerState, showLockScreen, lockNow, lockWithOtherTabs, isLockedHere } from '/lib/lock.js';
 
 /* ═════════ data layer (same API + localStorage as classic) ═════════ */
 const $ = id => document.getElementById(id);
@@ -218,12 +220,12 @@ const uid = p => p + Date.now() + Math.random().toString(36).slice(2, 6);
 const API = '/api/tasks', JAPI = '/api/journal', LS = 'daybook_tasks_v1', LSJ = 'daybook_journal_v1';
 let tasks = [], journal = [];
 const load = k => { try { return JSON.parse(localStorage.getItem(k) || '[]'); } catch { return []; } };
-const saveLS = () => { try { localStorage.setItem(LS, JSON.stringify(tasks)); localStorage.setItem(LSJ, JSON.stringify(journal)); } catch {} };
+const saveLS = () => { if (isLockedHere()) return; try { localStorage.setItem(LS, JSON.stringify(tasks)); localStorage.setItem(LSJ, JSON.stringify(journal)); } catch {} };
 /* Writes go through a persistent outbox: queued in localStorage, sent in order,
    and kept for retry on network/5xx errors so nothing is silently lost. */
 const OUTBOX = 'daybook_outbox_v1';
 let outbox = load(OUTBOX), flushing = null, warned = false;
-const saveOutbox = () => { try { localStorage.setItem(OUTBOX, JSON.stringify(outbox)); } catch {} };
+const saveOutbox = () => { if (isLockedHere()) return; try { localStorage.setItem(OUTBOX, JSON.stringify(outbox)); } catch {} };
 const req = (url, method, body) => { outbox.push({ url, method, body }); saveOutbox(); return flush(); };
 function flush() {
   return flushing ??= (async () => {
@@ -232,12 +234,14 @@ function flush() {
       let r;
       try { r = await fetch(op.url, { method: op.method, headers: { 'Content-Type': 'application/json' }, body: op.body && JSON.stringify(op.body) }); }
       catch { r = null; }
-      if (!r || r.status >= 500) {   // transient: keep queued, retry later
+      const next = outboxAction(r && r.status);
+      if (next === 'locked') { showLockScreen({ onUnlock: flush }); return false; }   // keep queued until unlocked
+      if (next === 'retry') {   // transient: keep queued, retry later
         if (!warned) { warned = true; toast('Offline. Changes are kept on this device and will sync'); }
         return false;
       }
       outbox.shift();
-      if (!r.ok && r.status !== 404) { console.error('Save rejected', op, r.status); toast('A change was rejected by the server'); }
+      if (next === 'drop') { console.error('Save rejected', op, r.status); toast('A change was rejected by the server'); }
       if (r.ok && op.method === 'POST' && op.url === JAPI) {
         // Server may merge into an existing entry for that date — adopt its id.
         const e = await r.json().catch(() => null);
@@ -637,6 +641,7 @@ function openJournal(entry) {
   if ($('j-today')) $('j-today').onclick = () => openJournal();
 }
 $('b-journal').onclick = () => openJournal();
+$('b-lock').onclick = () => lockNow({ flush, pending: () => outbox.length, notify: toast });
 
 /* ── search: dim non-matching nodes ── */
 let query = '';
@@ -765,6 +770,8 @@ function tick() {
 
 /* ═════════ boot ═════════ */
 async function boot() {
+  lockWithOtherTabs();
+  if (await ownerState() === 'locked') { $('loader').classList.add('gone'); return showLockScreen(); }
   tasks = load(LS); journal = load(LSJ);
   sync();
   tick();
