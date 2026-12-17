@@ -8,7 +8,7 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500&family=Inter:wght@400;500&display=swap" rel="stylesheet">
 <script type="importmap">
 { "imports": {
   "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
@@ -28,13 +28,12 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font
 button,input,select,textarea{font:inherit;color:inherit}
 
 /* ── labels ── */
-.lbl{pointer-events:auto;cursor:pointer;user-select:none;white-space:nowrap;transition:opacity .4s,transform .3s;font-weight:500}
+.lbl{pointer-events:auto;cursor:pointer;user-select:none;white-space:nowrap;transition:opacity .4s var(--ease),transform .3s var(--ease);font-weight:500}
 .lbl-core{font-family:Fraunces,serif;font-size:22px;font-weight:500;letter-spacing:.01em;text-shadow:0 1px 8px rgba(0,0,0,.6);margin-top:48px}
-.lbl-hub{font-family:Fraunces,serif;font-size:15px;font-weight:500;padding:4px 12px;border-radius:99px;background:rgba(10,9,14,.55);border:1px solid var(--c);color:var(--c);backdrop-filter:blur(6px);margin-top:30px}
+.lbl-hub{font-family:Fraunces,serif;font-weight:500;border:1px solid var(--c);color:var(--c);backdrop-filter:blur(6px);margin-top:30px}
 .lbl-hub small{opacity:.7;font-family:Inter;font-size:11px;margin-left:6px}
-.lbl-task{font-size:12px;padding:3px 9px;border-radius:7px;background:rgba(10,9,14,.6);border:1px solid rgba(255,255,255,.08);color:var(--ink-s);max-width:200px;overflow:hidden;text-overflow:ellipsis;margin-top:20px}
+.lbl-task{overflow:hidden;text-overflow:ellipsis;margin-top:20px}
 .lbl-task.done{text-decoration:line-through;opacity:.55}
-.lbl-task.late{color:var(--rose);border-color:rgba(232,106,106,.4)}
 .lbl:hover{color:var(--ink)}
 .lbl.dim{opacity:.12!important}
 
@@ -61,39 +60,40 @@ button,input,select,textarea{font:inherit;color:inherit}
 
 .stats{bottom:24px;left:24px;display:flex;gap:8px}
 .stat{padding:12px 16px;min-width:88px;animation:rise .5s var(--ease) both}
-.stat .n{font-family:Fraunces,serif;font-size:26px;font-weight:500;line-height:1;font-variant-numeric:tabular-nums}
+.stat .n{font-family:Fraunces,serif;font-size:28px;font-weight:500;line-height:1;font-variant-numeric:tabular-nums}
 .stat .l{font-size:12px;color:var(--ink-f);margin-top:4px}
+
 .stat.ok .n{color:var(--sage)}.stat.bad .n{color:var(--rose)}
 @keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 
-.legend{bottom:24px;right:24px;padding:12px 16px;font-size:12px;color:var(--ink-s);display:flex;flex-direction:column;gap:8px;animation:rise .5s var(--ease) both}
-.legend b{color:var(--ink);font-weight:600}
+.legend{bottom:24px;right:24px;padding:12px 16px;border-radius:14px;line-height:1.5;font-size:12px;color:var(--ink-s);display:flex;flex-direction:column;gap:8px;animation:rise .5s var(--ease) both}
+.legend b{color:var(--ink);font-weight:400}
 .legend .row{display:flex;gap:10px;flex-wrap:wrap}
 .legend button,.legend a{background:none;border:0;cursor:pointer;color:var(--ink-s);font-size:12px;padding:0;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:4px;transition:color .15s var(--ease)}
 .legend button:hover,.legend a:hover{color:var(--ink)}
 
 /* ── side panel ── */
-.panel{position:fixed;z-index:6;top:80px;right:24px;width:340px;max-height:calc(100% - 180px);overflow:auto;padding:20px;transform:translateX(16px);opacity:0;pointer-events:none;transition:transform .3s var(--ease),opacity .3s var(--ease)}
+.panel{position:fixed;z-index:6;top:80px;right:24px;width:340px;max-height:calc(100% - 180px);overflow:auto;transform:translateX(16px);opacity:0;pointer-events:none;transition:transform .3s var(--ease),opacity .3s var(--ease)}
 .panel.open{pointer-events:auto}
 .panel.open{transform:none;opacity:1}
-.panel h2{font-family:Fraunces,serif;font-size:21px;font-weight:500;line-height:1.25;margin:8px 0 12px}
-.panel .meta{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
-.j-done{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0 12px}
+.panel h2{font-family:Fraunces,serif}
+.panel .meta{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.j-done{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0 12px}
 .j-done-h{width:100%;font-size:12px;color:var(--ink-f)}
 .j-done .chip{cursor:pointer;font-family:inherit;background:none}
-.j-done-none{font-size:12px;color:var(--ink-f);font-style:italic}
-.chip{font-size:11px;font-weight:600;padding:3px 9px;border-radius:99px;border:1px solid currentColor;opacity:.95}
-.panel p{color:var(--ink-s);font-size:14px;line-height:1.55;white-space:pre-wrap;margin-bottom:14px}
+.j-done-none{font-size:12px;color:var(--ink-f)}
+.chip{font-size:11px;font-weight:500;border:1px solid currentColor}
+.panel p{white-space:pre-wrap}
 .panel .acts{display:flex;gap:8px;flex-wrap:wrap}
 .panel .x{position:absolute;top:12px;right:12px;width:28px;height:28px;display:grid;place-items:center;background:none;border:0;border-radius:8px;cursor:pointer;color:var(--ink-f);transition:background-color .15s var(--ease),color .15s var(--ease)}
 .panel .x:hover{background:rgba(255,255,255,.06);color:var(--ink)}
 .panel .x svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round}
-.panel ul{list-style:none;display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
-.panel li{font-size:13px;padding:8px 12px;border-radius:8px;background:rgba(255,255,255,.04);cursor:pointer;display:flex;justify-content:space-between;gap:8px;transition:background-color .15s var(--ease),border-color .15s var(--ease)}
+.panel ul{list-style:none;display:flex;flex-direction:column;margin-bottom:12px}
+.panel li{background:rgba(255,255,255,.04);cursor:pointer;display:flex;justify-content:space-between;gap:8px;transition:background-color .15s var(--ease),border-color .15s var(--ease)}
 .panel li:hover{background:rgba(255,255,255,.08)}
 .panel li.done{text-decoration:line-through;color:var(--ink-f)}
-.panel textarea{width:100%;min-height:180px;background:rgba(0,0,0,.25);border:1px solid var(--line);border-radius:10px;padding:10px;font-size:14px;line-height:1.5;resize:vertical;outline:0;margin-bottom:10px}
-.ring{width:100%;height:4px;border-radius:2px;background:rgba(255,255,255,.08);overflow:hidden;margin:4px 0 14px}
+.panel textarea{width:100%;min-height:180px;background:rgba(0,0,0,.25);border:1px solid var(--line);border-radius:10px;padding:12px;font-size:14px;line-height:1.5;resize:vertical;outline:0;margin-bottom:12px}
+.ring{width:100%;height:4px;border-radius:2px;background:rgba(255,255,255,.08);overflow:hidden;margin:4px 0 16px}
 .ring>div{height:100%;background:var(--accent);transform-origin:left;transition:width .6s var(--ease)}
 
 /* ── modal ── */
@@ -102,11 +102,11 @@ button,input,select,textarea{font:inherit;color:inherit}
 .modal{width:min(440px,92vw);padding:24px;transform:translateY(8px);transition:transform .25s var(--ease)}
 .ov.open .modal{transform:none}
 .modal h3{font-family:Fraunces,serif;font-size:20px;font-weight:500;margin-bottom:16px}
-.f{display:flex;flex-direction:column;gap:10px}
-.f .r{display:flex;gap:10px}.f .r>*{flex:1}
+.f{display:flex;flex-direction:column;gap:12px}
+.f .r{display:flex;gap:12px}.f .r>*{flex:1}
 .f input,.f select,.f textarea{background:rgba(0,0,0,.3);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:14px;outline:0;width:100%;color-scheme:dark}
 .f input:focus,.f select:focus,.f textarea:focus{border-color:var(--ink-f)}
-.f .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:6px}
+.f .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:8px}
 
 /* ── loader / toast ── */
 #loader{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:var(--bg);transition:opacity 1s}
@@ -140,18 +140,17 @@ button,input,select,textarea{font:inherit;color:inherit}
 .panel li>span:first-child{display:flex;align-items:center;gap:8px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .panel li>span:first-child::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--dc,var(--ink-f));flex-shrink:0}
 .panel li>span:last-child{font-size:12px;color:var(--ink-f);white-space:nowrap;font-variant-numeric:tabular-nums}
-.panel .acts{margin-top:6px}
+.panel .acts{margin-top:8px}
 .wc{font-size:12px;color:var(--ink-f);margin:-8px 0 16px;font-variant-numeric:tabular-nums}.panel .acts+.wc{margin:12px 0 0}
 .panel .acts .btn{padding:10px 16px}
-.stat{border-radius:14px}.stat .n{font-size:28px}
-.legend{border-radius:14px;padding:12px 16px;line-height:1.5}
+.stat{border-radius:14px}
 @media (max-width:760px){.panel{border-radius:16px 16px 0 0}.panel h2{font-size:22px}}
 
 @media (max-width:760px){
-  .top{padding:12px 14px;gap:8px;flex-wrap:wrap}
+  .top{padding:12px 16px;gap:8px;flex-wrap:wrap}
   .date,.legend,.hint{display:none}
   .search{width:auto;flex:1;order:3;min-width:100%}
-  .stats{left:10px;right:10px;bottom:12px;gap:6px}
+  .stats{left:10px;right:10px;bottom:12px;gap:8px}
   .stat{flex:1;min-width:0;padding:8px 12px}.stat .n{font-size:20px}
   .panel{top:auto;bottom:0;right:0;left:0;width:auto;max-height:62%;border-radius:16px 16px 0 0;transform:translateY(24px)}
 }
@@ -179,7 +178,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 </div>
 
 <div class="hud legend glass">
-  <div><b>Size</b> priority · <b>Bright</b> pending · <b style="color:var(--rose)">Ringed</b> overdue</div>
+  <div>Size shows priority, bright nodes are pending, <span style="color:var(--rose)">ringed</span> nodes are overdue</div>
   <div class="row"><button id="b-home">Recenter</button><button id="b-spin">Pause orbit</button><button id="b-lbl">Labels: auto</button><a href="/classic.html">Classic view</a><a href="/n">Notepad</a></div>
 </div>
 <div class="hint">Drag to orbit · scroll to zoom · click any node</div>
@@ -260,8 +259,8 @@ setInterval(() => outbox.length && flush(), 30000);
 const CATS = {
   academics: { label: 'Academics', color: '#7FA3C8' },
   work:      { label: 'Work',      color: '#E2B55A' },
-  personal:  { label: 'Personal',  color: '#B892C9' },
-  coding:    { label: 'Coding',    color: '#9DB58C' },
+  personal:  { label: 'Personal',  color: '#9DB58C' },
+  coding:    { label: 'Coding',    color: '#B892C9' },
   other:     { label: 'Other',     color: '#C9BFB0' },
 };
 const JCOLOR = '#E8743F';
@@ -290,7 +289,7 @@ document.body.appendChild(labelR.domElement);
 
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
-const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.9, 0.6, 0.15);
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.6, 0.6, 0.15);
 composer.addPass(bloom);
 
 const controls = new OrbitControls(camera, renderer.domElement);
@@ -309,7 +308,7 @@ function makeStars(n, spread, size, color) {
   return new THREE.Points(g, new THREE.PointsMaterial({ size, color, transparent: true, opacity: 0.8, depthWrite: false, sizeAttenuation: true }));
 }
 const stars = makeStars(2500, 2400, 1.6, 0xffffff); scene.add(stars);
-const dust = makeStars(600, 700, 2.4, 0xe8743f); dust.material.opacity = 0.35; scene.add(dust);
+const dust = makeStars(600, 700, 2.4, 0xc9bfb0); dust.material.opacity = 0.25; scene.add(dust);
 
 /* glow sprite texture */
 const glowTex = (() => {
@@ -705,7 +704,7 @@ function tick() {
     const age = t - n.born - (n.kind === 'hub' ? 0.4 : n.kind === 'task' ? 0.9 : 0);
     const ga = Math.min(1, Math.max(0, age)), grow = ga === 0 ? 0.001 : 1 + 2.7 * Math.pow(ga - 1, 3) + 1.7 * Math.pow(ga - 1, 2);
     let s = Math.max(0.001, grow);
-    if (n === hovered || n === selected) s *= 1.35 + Math.sin(t * 6) * 0.05;
+    if (n === hovered || n === selected) s *= 1.35;
     n.scale += (s - n.scale) * 0.2; n.group.scale.setScalar(n.scale);
     n.mesh.rotation.y += dt * (0.3 + (n.spin || 0) * 12); if (n.spin) n.spin = Math.max(0, n.spin - dt);
     n.mesh.rotation.x += dt * 0.15;
@@ -746,7 +745,7 @@ function tick() {
     l.line.material.opacity += (dim - l.line.material.opacity) * 0.1;
     l.t = (l.t + dt * l.speed) % 1;
     curve.getPoint(l.t, l.pulse.position);
-    l.pulse.material.opacity = drawn * (l.b.match === false ? 0 : (l.b.data?.item?.done ? 0.15 : 0.9)) * Math.sin(l.t * Math.PI);
+    l.pulse.material.opacity = (selected && l.a !== selected && l.b !== selected) ? 0 : drawn * (l.b.match === false ? 0 : (l.b.data?.item?.done ? 0.15 : 0.9)) * Math.sin(l.t * Math.PI);
   }
 
   for (let i = bursts.length - 1; i >= 0; i--) {
