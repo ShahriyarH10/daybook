@@ -1,0 +1,137 @@
+import { test, beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { freshDb, call, SCHEMA } from './helpers.mjs';
+import { hashPassword } from '../api/_notes.js';
+import create from '../api/notes.js';
+import note from '../api/notes/[slug].js';
+import shared from '../api/shared/[id].js';
+
+const UNKNOWN = 'f'.repeat(32);
+let db;
+beforeEach(async () => {
+  db = await freshDb();
+  await db.exec(`INSERT INTO notes (slug, content, share_id, created_at, updated_at) VALUES ('shopping', '<p>SECRET</p>', 'share-priv', 1, 1);
+    INSERT INTO note_versions (slug, content, created_at) VALUES ('shopping', '<p>SECRET old</p>', 1)`);
+});
+const make = async (content = '<p>hi</p>', opts = {}) => (await call(create, { method: 'POST', body: { content }, ...opts })).body;
+const at = (slug, method = 'GET', body, opts = {}) => call(note, { method, body, ...opts, query: { slug, ...opts.query } });
+const row = async slug => (await db.query('SELECT * FROM notes WHERE slug = $1', [slug])).rows[0];
+const count = async () => (await db.query('SELECT count(*)::int AS n FROM notes')).rows[0].n;
+
+test('new notes get a random address', async () => {
+  const r = await call(create, { method: 'POST', body: { content: '<p>hi</p>', slug: 'mine', owner_only: true } });
+  assert.equal(r.status, 201);
+  assert.match(r.body.slug, /^[0-9a-f]{32}$/);
+  assert.equal(r.body.private, false);
+  assert.equal((await row(r.body.slug)).owner_only, false);
+  assert.notEqual((await make()).slug, r.body.slug);
+});
+
+test('empty, non-text and oversized notes are refused', async () => {
+  for (const content of ['', '  ', undefined, {}]) assert.equal((await call(create, { method: 'POST', body: { content } })).status, 400);
+  assert.equal((await call(create, { method: 'POST' })).status, 400);
+  assert.equal((await call(create, { method: 'POST', body: { content: 'x'.repeat(4_000_001) } })).status, 413);
+  assert.equal((await call(create)).status, 405);
+  assert.equal(await count(), 1);
+});
+
+test("two friends' notes stay separate", async () => {
+  const a = await make('<p>a</p>'), b = await make('<p>b</p>');
+  await at(b.slug, 'PUT', { content: '<p>b2</p>', baseUpdated: b.updated });
+  assert.equal((await at(a.slug, 'PUT', { content: '<p>a2</p>', baseUpdated: a.updated })).status, 200);
+  assert.equal((await at(a.slug, 'DELETE')).status, 204);
+  const left = await at(b.slug);
+  assert.equal(left.body.content, '<p>b2</p>');
+  assert.equal((await at(b.slug, 'GET', null, { query: { history: '1' } })).body.length, 1);
+});
+
+const REQUESTS = [
+  ['GET'], ['GET', null, { query: { history: '1' } }], ['GET', null, { query: { version: '1' } }],
+  ['PUT', { content: 'x', baseUpdated: 0 }], ['PUT', { content: 'x', force: true }], ['DELETE']
+];
+test('private equals missing', async () => {
+  const before = await row('shopping');
+  for (const args of REQUESTS) {
+    const priv = await at('shopping', ...args), missing = await at(UNKNOWN, ...args);
+    assert.deepEqual(priv, missing);
+    assert.equal(priv.status, 404);
+    assert.deepEqual(priv.body, { error: 'Not found' });
+  }
+  assert.deepEqual(await row('shopping'), before);
+  assert.equal(await count(), 1);
+});
+
+test('private notes with a password look missing too', async () => {
+  await db.query("UPDATE notes SET password_hash = $1 WHERE slug = 'shopping'", [hashPassword('pw')]);
+  for (const pw of ['', 'bad', 'pw']) assert.equal((await at('shopping', 'GET', null, { headers: { 'x-note-password': pw } })).status, 404);
+});
+
+test('owner opens private notes', async () => {
+  const got = [];
+  for (const args of REQUESTS) got.push(await at('shopping', args[0], args[1], { ...args[2], owner: true }));
+  assert.deepEqual(got.map(r => r.status), [200, 200, 200, 409, 200, 204]);
+  assert.equal(got[0].body.private, true);
+  assert.equal(got[0].body.content, '<p>SECRET</p>');
+});
+
+test('saving to an unknown or deleted address creates nothing', async () => {
+  const a = await make();
+  await at(a.slug, 'DELETE');
+  assert.equal((await at(a.slug, 'PUT', { content: 'back', force: true })).status, 404);
+  assert.equal((await at(a.slug, 'PUT', { content: 'back' }, { owner: true })).status, 404);
+  assert.equal(await count(), 1);
+});
+
+test("one note's version does not open through another note", async () => {
+  const a = await make();
+  assert.equal((await at(a.slug, 'GET', null, { query: { version: '1' } })).status, 404);
+});
+
+test('view-only links', async () => {
+  await db.query("UPDATE notes SET password_hash = $1 WHERE slug = 'shopping'", [hashPassword('pw')]);
+  const r = await call(shared, { query: { id: 'share-priv' } });
+  assert.equal(r.status, 200);
+  assert.equal(r.body.content, '<p>SECRET</p>');
+  for (const k of ['slug', 'shareId', 'private']) assert.ok(!(k in r.body), k);
+  for (const method of ['PUT', 'DELETE']) assert.equal((await call(shared, { method, query: { id: 'share-priv' }, body: { content: 'x' } })).status, 405);
+  const a = await make();
+  assert.equal((await call(shared, { query: { id: a.slug } })).status, 404);
+  assert.equal((await at(a.shareId.toLowerCase())).status === 200, false);
+});
+
+test('note passwords', async () => {
+  const a = await make();
+  assert.equal((await at(a.slug, 'PUT', { newPassword: 'pw', baseUpdated: a.updated })).status, 200);
+  const pw = p => ({ headers: { 'x-note-password': p } });
+  for (let i = 0; i < 50; i++) assert.equal((await at(a.slug, 'GET', null, pw('pw'))).status, 200);
+  for (let i = 0; i < 12; i++) assert.equal((await at(a.slug)).status, 401);
+  for (const method of ['PUT', 'DELETE']) assert.equal((await at(a.slug, method, { content: 'x' })).status, 401);
+  for (let i = 0; i < 10; i++) assert.equal((await at(a.slug, 'GET', null, pw('bad'))).status, 401);
+  assert.equal((await at(a.slug, 'GET', null, pw('bad'))).status, 429);
+});
+
+test('31st new note in an hour is 429', async () => {
+  for (let i = 0; i < 30; i++) assert.ok((await make()).slug);
+  assert.equal((await call(create, { method: 'POST', body: { content: 'x' } })).status, 429);
+  assert.equal((await call(create, { method: 'POST', body: { content: 'x' }, ip: '198.51.100.9' })).status, 201);
+});
+
+test('cross-site note writes are 403', async () => {
+  const a = await make(), headers = { origin: 'https://evil.example' };
+  assert.equal((await call(create, { method: 'POST', body: { content: 'x' }, headers })).status, 403);
+  assert.equal((await at(a.slug, 'PUT', { content: 'x' }, { headers })).status, 403);
+  assert.equal((await at(a.slug, 'DELETE', null, { headers })).status, 403);
+});
+
+test("re-running schema.sql keeps friends' notes public", async () => {
+  const a = await make();
+  await db.exec(SCHEMA);
+  assert.equal((await row(a.slug)).owner_only, false);
+  assert.equal((await row('shopping')).owner_only, true);
+});
+
+test('notes from before this change become private', async () => {
+  await db.exec('ALTER TABLE notes DROP COLUMN owner_only');
+  await db.exec(SCHEMA);
+  assert.equal((await row('shopping')).owner_only, true);
+});

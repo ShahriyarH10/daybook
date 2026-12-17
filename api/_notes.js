@@ -19,6 +19,8 @@ export function checkPassword(pw, stored) {
 }
 
 export const newShareId = () => randomBytes(9).toString('base64url');
+// The address is the key to a note, so it has to be unguessable
+export const newSlug = () => randomBytes(16).toString('hex');
 
 export function rowToNote(row, { owner = true } = {}) {
   return {
@@ -26,6 +28,7 @@ export function rowToNote(row, { owner = true } = {}) {
     content: row.content,
     hasPassword: !!row.password_hash,
     shareId: owner ? row.share_id : undefined,
+    private: owner ? !!row.owner_only : undefined,
     updated: Number(row.updated_at)
   };
 }
