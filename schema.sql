@@ -58,3 +58,12 @@ CREATE TABLE IF NOT EXISTS rate_limits (
   hits          INTEGER NOT NULL,
   PRIMARY KEY (visitor, kind, window_start)
 );
+
+-- The owner's password once it has been changed in the app. No row, or a NULL hash, means the
+-- password is the one in OWNER_PASSWORD_HASH. version goes up on every change and every reset,
+-- which signs out other devices; never delete the row or lower it.
+CREATE TABLE IF NOT EXISTS owner_password (
+  id       INTEGER PRIMARY KEY CHECK (id = 1),
+  hash     TEXT,
+  version  INTEGER NOT NULL
+);

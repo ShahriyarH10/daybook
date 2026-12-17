@@ -2,13 +2,15 @@
 import { createInterface } from 'node:readline';
 import { Writable } from 'node:stream';
 import { hashPassword } from '../api/_notes.js';
+import { passwordProblem } from '../api/_password.js';
 
-process.stderr.write('Daybook password (at least 12 characters): ');
+process.stderr.write('Daybook password (at least 8 characters, not only numbers): ');
 const silent = new Writable({ write: (chunk, enc, done) => done() });
 const rl = createInterface({ input: process.stdin, output: silent, terminal: !!process.stdin.isTTY });
 rl.once('line', password => {
   rl.close();
   process.stderr.write('\n');
-  if (password.length < 12) { console.error('Too short. Use at least 12 characters.'); process.exitCode = 1; return; }
+  const problem = passwordProblem(password);
+  if (problem) { console.error(problem); process.exitCode = 1; return; }
   console.log(hashPassword(password));
 });

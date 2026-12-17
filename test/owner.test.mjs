@@ -29,16 +29,16 @@ test('locking expires the cookie', async () => {
   assert.match(r.headers['set-cookie'], /^__Host-daybook=;.*Max-Age=0/);
 });
 
-test('bad cookies are refused', () => {
+test('bad cookies are refused', async () => {
   const now = Date.now(), good = makeToken(now), [exp, sig] = good.split('.');
-  assert.equal(isOwner(withCookie(good)), true);
+  assert.equal(await isOwner(withCookie(good)), true);
   const flipped = (sig[0] === 'a' ? 'b' : 'a') + sig.slice(1);
   for (const bad of ['', 'x', '.', `${exp}.`, `${exp}.${flipped}`, `${exp}.é`, `${Number(exp) + 1}.${sig}`, makeToken(now - 31 * DAY)]) {
-    assert.equal(isOwner(withCookie(bad)), false, bad);
+    assert.equal(await isOwner(withCookie(bad)), false, bad);
   }
-  assert.equal(isOwner({ headers: {} }), false);
+  assert.equal(await isOwner({ headers: {} }), false);
   process.env.OWNER_PASSWORD_HASH = hashPassword(TEST_PASSWORD);
-  assert.equal(isOwner(withCookie(good)), false);
+  assert.equal(await isOwner(withCookie(good)), false);
 });
 
 test('missing or malformed OWNER_PASSWORD_HASH stays locked', async () => {
@@ -46,7 +46,7 @@ test('missing or malformed OWNER_PASSWORD_HASH stays locked', async () => {
   for (const bad of [undefined, '', 'nonsense', 'ab:', ':', 'ab:cd']) {
     if (bad === undefined) delete process.env.OWNER_PASSWORD_HASH; else process.env.OWNER_PASSWORD_HASH = bad;
     assert.equal((await unlock(TEST_PASSWORD)).status, 503, String(bad));
-    assert.equal(isOwner(withCookie(good)), false);
+    assert.equal(await isOwner(withCookie(good)), false);
   }
 });
 

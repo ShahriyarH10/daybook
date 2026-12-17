@@ -45,9 +45,19 @@ npm install
 node scripts/hash-password.mjs
 ```
 
-Type a password of at least 12 characters. The command prints a scrypt hash for the
-`OWNER_PASSWORD_HASH` setting. Without that setting, tasks and journal stay locked.
-Changing it locks every device.
+Type a password of at least 8 characters, not only numbers. The command prints a scrypt hash
+for the `OWNER_PASSWORD_HASH` setting. Without that setting, tasks and journal stay locked.
+
+After that, change the password with the key icon next to Lock. That signs out your other
+devices, and the new password (stored hashed, in the database) replaces the one from Vercel.
+
+If you forget it, run this in Neon's SQL Editor to go back to the Vercel password:
+
+```sql
+UPDATE owner_password SET hash = NULL, version = version + 1;
+```
+
+Don't delete the row instead: that would let devices you signed out earlier back in.
 
 ## 3. Deploy to Vercel
 

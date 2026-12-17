@@ -12,7 +12,7 @@ function rowToEntry(row) {
 }
 
 export default async function handler(req, res) {
-  if (!sameOrigin(req, res) || !requireOwner(req, res)) return;
+  if (!sameOrigin(req, res) || !(await requireOwner(req, res))) return;
   res.setHeader('Cache-Control', 'no-store');
   const { id } = req.query;
   if (!id) return res.status(400).json({ error: 'id required' });

@@ -28,9 +28,10 @@ export default async function handler(req, res) {
   }
 
   try {
+    // Checked whether or not the note exists: private and missing must look and cost the same
+    const owner = await isOwner(req);
     const [row] = await sql`SELECT * FROM notes WHERE slug = ${slug}`;
-    // Private and missing must look the same, so nobody can probe for private notes
-    if (!row || (row.owner_only && !isOwner(req))) return res.status(404).json({ error: 'Not found' });
+    if (!row || (row.owner_only && !owner)) return res.status(404).json({ error: 'Not found' });
     if (!(await passwordOk(req, res, row))) return;
 
     if (req.method === 'GET') {
