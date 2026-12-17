@@ -29,11 +29,11 @@ export function clearPrivateData(storage) {
   storage.setItem(LOCKED, '1');   // first, so other tabs stop saving
   PRIVATE.forEach(k => storage.removeItem(k));
   for (const n of listNotes(storage)) if (n.private) {
-    storage.removeItem('note:' + n.slug); storage.removeItem('note-discarded:' + n.slug);
+    storage.removeItem('note:' + n.slug); storage.removeItem('note-discarded:' + n.slug); storage.removeItem('note-unsent:' + n.slug);
     sessionStorage.removeItem('pw:' + n.slug);
   }
   // Every note from before random addresses is private, whether or not this browser's list says so
-  for (const k of Object.keys(storage)) if (/^note(-discarded)?:(?!draft$)(?![0-9a-f]{32}$)/.test(k)) storage.removeItem(k);
+  for (const k of Object.keys(storage)) if (/^note(-discarded|-unsent)?:(?![0-9a-f]{32}$)/.test(k)) storage.removeItem(k);
   hidePrivateTitles(storage);
 }
 
@@ -94,9 +94,26 @@ export function showLockScreen({ onUnlock = () => location.reload() } = {}) {
   });
 }
 
-function askDiscard(count) {
+// Tabs tell each other about typed text that isn't saved anywhere yet
+const CHANNEL = 'daybook-unsaved';
+export function answerUnsaved(unsaved) {
+  const ch = new BroadcastChannel(CHANNEL);
+  ch.onmessage = e => { if (e.data === 'ask' && unsaved()) ch.postMessage('unsaved'); };
+  return ch;
+}
+function unsavedElsewhere() {
   return new Promise(resolve => {
-    const el = overlay('lock-ask', `<div class="lock-box" role="alertdialog" aria-label="Unsent changes"><p>${count === 1 ? '1 change hasn’t' : count + ' changes haven’t'} been saved online. Locking now will lose ${count === 1 ? 'it' : 'them'}.</p>
+    const ch = new BroadcastChannel(CHANNEL);
+    const done = v => { clearTimeout(timer); ch.close(); resolve(v); };
+    const timer = setTimeout(() => done(false), 300);
+    ch.onmessage = e => { if (e.data === 'unsaved') done(true); };
+    ch.postMessage('ask');
+  });
+}
+
+function askDiscard(message) {
+  return new Promise(resolve => {
+    const el = overlay('lock-ask', `<div class="lock-box" role="alertdialog" aria-label="Unsent changes"><p>${message}</p>
       <button class="main" data-lock-cancel>Don’t lock</button><button data-lock-discard>Lock and lose changes</button></div>`);
     const done = v => { el.remove(); resolve(v); };
     el.querySelector('[data-lock-cancel]').onclick = () => done(false);
@@ -105,9 +122,15 @@ function askDiscard(count) {
   });
 }
 
-export async function lockNow({ flush, pending, notify, reload = () => location.reload() }) {
-  await flush();
-  if (pending() && !(await askDiscard(pending()))) return false;
+export async function lockNow({ flush, pending, unsaved = () => false, notify, reload = () => location.reload() }) {
+  if (unsaved() || await unsavedElsewhere()) {
+    if (!(await askDiscard('You have text that isn’t saved yet, here or in another Daybook tab. Locking now will lose it.'))) return false;
+  }
+  let timer;
+  await Promise.race([flush(), new Promise(r => { timer = setTimeout(r, 10000); })]);
+  clearTimeout(timer);
+  const n = pending();
+  if (n && !(await askDiscard(n === 1 ? '1 change hasn’t been saved online. Locking now will lose it.' : n + ' changes haven’t been saved online. Locking now will lose them.'))) return false;
   let ok = false;
   try { ok = (await fetch('/api/owner', { method: 'DELETE' })).status === 204; } catch {}
   if (!ok) { notify("Couldn't lock. Check your connection"); return false; }

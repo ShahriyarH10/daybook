@@ -2,7 +2,8 @@ import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { JSDOM } from 'jsdom';
-import { outboxAction, ownerState, clearPrivateData, lockNow, showLockScreen, lockWithOtherTabs } from '../public/lib/lock.js';
+import { outboxAction, ownerState, clearPrivateData, lockNow, showLockScreen, lockWithOtherTabs, answerUnsaved } from '../public/lib/lock.js';
+import { makeOutbox } from '../public/lib/outbox.js';
 import { listNotes, rememberNote, forgetNote, hidePrivateTitles } from '../public/lib/my-notes.js';
 
 const FRIEND = 'f'.repeat(32);
@@ -48,9 +49,9 @@ test('clearPrivateData', () => {
 
 test('copies of notes from before random addresses are cleared too', () => {
   const hex = 'a'.repeat(32);
-  for (const k of ['note:shopping', 'note-discarded:shopping', 'note:' + hex, 'note:draft', 'other']) storage.setItem(k, 'x');
+  for (const k of ['note:shopping', 'note-discarded:shopping', 'note:' + hex, 'note:draft', 'note-unsent:shopping', 'new-note-draft', 'other']) storage.setItem(k, 'x');
   clearPrivateData(storage);
-  assert.deepEqual(Object.keys(storage).filter(k => storage.getItem(k) === 'x').sort(), ['note:' + hex, 'note:draft', 'other']);
+  assert.deepEqual(Object.keys(storage).filter(k => storage.getItem(k) === 'x').sort(), ['new-note-draft', 'note:' + hex, 'other']);
 });
 
 test('my-notes', () => {
@@ -82,14 +83,52 @@ test('locking clears the browser only after the server agrees', async () => {
 test('locking asks before dropping unsent changes', async () => {
   fill(); respond(204);
   const opts = { flush: async () => false, pending: () => 2, notify() {}, reload() {} };
-  let p = lockNow(opts); await tick();
+  let p = lockNow(opts); await new Promise(r => setTimeout(r, 400));
   document.querySelector('[data-lock-cancel]').click();
   assert.equal(await p, false);
   assert.equal(storage.getItem('daybook_outbox_v1'), '[1]');
-  p = lockNow(opts); await tick();
+  p = lockNow(opts); await new Promise(r => setTimeout(r, 400));
   document.querySelector('[data-lock-discard]').click();
   assert.equal(await p, true);
   assert.equal(storage.getItem('daybook_outbox_v1'), null);
+});
+
+test('changes queued in another tab are seen, kept in order and never overwritten', () => {
+  const a = makeOutbox(storage), b = makeOutbox(storage);
+  a.push({ url: '1' }); b.push({ url: '2' }); a.push({ url: '3' });
+  assert.equal(a.size(), 3); assert.equal(b.size(), 3);
+  assert.equal(b.first().url, '1'); b.shift();
+  assert.equal(a.first().url, '2');
+  a.update(o => { if (o.url === '3') o.url = 'new'; });
+  b.shift(); assert.equal(b.first().url, 'new');
+});
+
+test('the queue survives full storage and corrupt data', () => {
+  storage.setItem('daybook_outbox_v1', '{');
+  const full = { getItem: k => storage.getItem(k), setItem() { throw new Error('full'); } };
+  const q = makeOutbox(full);
+  q.push({ url: '1' }); q.push({ url: '2' });
+  assert.equal(q.size(), 2); q.shift(); assert.equal(q.first().url, '2');
+});
+
+test('only one tab sends at a time', async () => {
+  let held = Promise.resolve(), running = 0, most = 0;
+  const locks = { request: (name, fn) => (held = held.then(fn)) };
+  const a = makeOutbox(storage, locks), b = makeOutbox(storage, locks);
+  const job = async () => { most = Math.max(most, ++running); await tick(); running--; return true; };
+  assert.deepEqual(await Promise.all([a.alone(job), b.alone(job)]), [true, true]);
+  assert.equal(most, 1);
+});
+
+test('locking asks before dropping typed but unsaved text, here or in another tab', async () => {
+  fill(); respond(204);
+  const opts = { flush: async () => true, pending: () => 0, notify() {}, reload() {} };
+  const decline = async p => { await new Promise(r => setTimeout(r, 400)); const b = document.querySelector('[data-lock-cancel]'); assert.ok(b, 'asked'); b.click(); assert.equal(await p, false); };
+  await decline(lockNow({ ...opts, unsaved: () => true }));
+  const other = answerUnsaved(() => true);
+  try { await decline(lockNow({ ...opts, unsaved: () => false })); } finally { other.close(); }
+  assert.equal(storage.getItem('daybook_tasks_v1'), '[1]');
+  assert.equal(await lockNow({ ...opts, unsaved: () => false }), true);
 });
 
 test('password page hides the app and restores it after unlocking', async () => {
@@ -127,5 +166,6 @@ test('both task pages check the lock before showing saved tasks', () => {
     assert.match(html, /outboxAction\(/);
     assert.ok(body.indexOf('ownerState()') > 0 && body.indexOf('ownerState()') < body.indexOf(first), f);
     assert.match(html, /b-lock/);
+    assert.match(html, /makeOutbox\(localStorage/); assert.match(html, /answerUnsaved\(/);
   }
 });

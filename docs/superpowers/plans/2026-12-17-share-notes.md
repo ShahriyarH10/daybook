@@ -210,5 +210,5 @@ default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://
 - [ ] **Step 3: STOP.** Ask the owner for a go-ahead that names each live action below.
 - [ ] **Step 4:** Make a Neon backup branch. Make a second one, run `schema.sql` on it twice, and confirm row counts match and every existing note is `owner_only`.
 - [ ] **Step 5:** The owner runs `node scripts/hash-password.mjs` and adds `OWNER_PASSWORD_HASH` in Vercel, so the password never enters this chat.
-- [ ] **Step 6:** Run `schema.sql` on the live database, then deploy. The old site keeps working between the two.
+- [ ] **Step 6:** The owner closes every open Daybook tab on every device, after letting unsent changes sync (the old page drops queued changes when refused). Run `schema.sql` on the live database, then deploy. The old site keeps working between the two.
 - [ ] **Step 7:** From a private window on the live site, confirm: `/api/tasks` and `/api/journal` are 401; an existing edit link says it's private; an existing view-only link works; a new note works; headers are present. Also confirm older Vercel deployment addresses aren't publicly reachable, since they run the old, open code. If anything private is reachable, take the site offline rather than rolling back to the open version.

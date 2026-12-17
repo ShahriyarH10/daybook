@@ -36,6 +36,16 @@ function assertSafe(html) {
 
 test('hostile content is dropped', () => { for (const h of render(HOSTILE)) { assertSafe(h); assert.match(h, /start/); } });
 
+test('a note cannot restyle or cover the page', () => {
+  const evil = '#000;position:fixed;inset:0;z-index:99999';
+  const [h, live] = render(`<p><a class="overlay open" href="https://evil.example/"><mark data-color="${evil}">x</mark></a>
+    <span style="color:red;position:fixed;font-size:16px;font-family:Lora;inset:0">y</span><mark data-color="url(https://evil.example/)">z</mark></p>
+    <p class="overlay open" style="position:fixed;text-align:center">q</p><img class="overlay open" style="position:fixed" src="https://x.example/a.png">
+    <table><tr><td class="overlay" style="position:fixed">c</td></tr></table>`);
+  for (const out of [h, live]) assert.doesNotMatch(out, /fixed|inset|z-index|overlay|url\(/);
+  for (const c of ['#ffe08a', 'rgb(255, 224, 138)', 'yellow']) assert.match(render(`<p><mark data-color="${c}">m</mark></p>`)[0], /<mark[^>]*background-color/);
+});
+
 test('hostile markdown is dropped', () => {
   const md = 'start\n\n[a](javascript:alert(1)) [d](data:text/html,x)\n\n' + HOSTILE;
   for (const h of render(markdownToHtml(md))) { assertSafe(h); assert.match(h, /start/); }

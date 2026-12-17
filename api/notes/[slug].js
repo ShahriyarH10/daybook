@@ -7,7 +7,8 @@ import { SLUG_RE, MAX_LEN, hashPassword, checkPassword, rowToNote } from '../_no
 // Only actual guesses count toward the limit, and correct ones are given back.
 async function passwordOk(req, res, row) {
   if (!row.password_hash) return true;
-  const pw = req.headers['x-note-password'] || '';
+  let pw = req.headers['x-note-password'] || '';
+  try { pw = decodeURIComponent(pw); } catch {}   // a page from before passwords were encoded
   if (pw) {
     if (!(await take(req, ...WRONG_PW))) { res.status(429).json({ error: 'Too many tries' }); return false; }
     if (checkPassword(pw, row.password_hash)) { await refund(req, WRONG_PW[0], WRONG_PW[2]); return true; }

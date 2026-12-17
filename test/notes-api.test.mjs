@@ -2,6 +2,7 @@ import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { freshDb, call, SCHEMA } from './helpers.mjs';
 import { hashPassword } from '../api/_notes.js';
+import { passwordHeader } from '../public/lib/note-copy.js';
 import create from '../api/notes.js';
 import note from '../api/notes/[slug].js';
 import shared from '../api/shared/[id].js';
@@ -108,6 +109,19 @@ test('note passwords', async () => {
   for (const method of ['PUT', 'DELETE']) assert.equal((await at(a.slug, method, { content: 'x' })).status, 401);
   for (let i = 0; i < 10; i++) assert.equal((await at(a.slug, 'GET', null, pw('bad'))).status, 401);
   assert.equal((await at(a.slug, 'GET', null, pw('bad'))).status, 429);
+});
+
+test('note passwords in any language, with spaces or percent signs', async () => {
+  for (const p of ['পাসওয়ার্ড', 'abc ', '100%', 'a%20b']) {
+    const a = await make();
+    await at(a.slug, 'PUT', { newPassword: p, baseUpdated: a.updated });
+    const headers = passwordHeader(p);
+    assert.match(headers['x-note-password'], /^[\x21-\x7e]+$/);
+    assert.equal((await at(a.slug, 'GET', null, { headers })).status, 200, p);
+  }
+  const a = await make();
+  await at(a.slug, 'PUT', { newPassword: '100%', baseUpdated: a.updated });
+  assert.equal((await at(a.slug, 'GET', null, { headers: { 'x-note-password': '100%' } })).status, 200);
 });
 
 test('31st new note in an hour is 429', async () => {

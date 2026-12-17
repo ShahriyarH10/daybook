@@ -22,6 +22,19 @@ import Subscript from '@tiptap/extension-subscript';
 import Superscript from '@tiptap/extension-superscript';
 import { marked } from 'marked';
 
+// A note may come from anyone, so it must not be able to style itself over the page.
+// The stock extensions copy these two attributes through unchecked.
+const COLOR = /^(#[0-9a-f]{3,8}|[a-z]{3,20}|rgba?\([\d\s.,%/]+\))$/i;
+const SafeHighlight = Highlight.extend({
+  addAttributes() {
+    const { color } = this.parent();
+    return { color: { ...color, parseHTML: el => { const c = (color.parseHTML(el) || '').trim(); return COLOR.test(c) ? c : null; } } };
+  }
+});
+const SafeLink = Link.extend({
+  addAttributes() { const { class: _, ...rest } = this.parent(); return rest; }
+});
+
 // font-size as a textStyle attribute, e.g. setFontSize('18px')
 const FontSize = Extension.create({
   name: 'fontSize',
@@ -51,8 +64,8 @@ export function createEditor({ element, content, placeholder, editable = true, o
     extensions: [
       StarterKit.configure({ heading: { levels: [1, 2, 3, 4] } }),
       Underline, Subscript, Superscript, TextStyle, Color, FontFamily, FontSize,
-      Highlight.configure({ multicolor: true }),
-      Link.configure({ openOnClick: !editable, autolink: true, HTMLAttributes: { rel: 'noopener noreferrer', target: '_blank' } }),
+      SafeHighlight.configure({ multicolor: true }),
+      SafeLink.configure({ openOnClick: !editable, autolink: true, HTMLAttributes: { rel: 'noopener noreferrer', target: '_blank' } }),
       Image.configure({ allowBase64: true }),
       Table.configure({ resizable: true }), TableRow, TableHeader, TableCell,
       TaskList, TaskItem.configure({ nested: true }),

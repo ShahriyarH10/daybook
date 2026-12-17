@@ -211,7 +211,8 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { doneOnDay, insertLine } from '/lib/done-today.js';
-import { outboxAction, ownerState, showLockScreen, lockNow, lockWithOtherTabs, isLockedHere } from '/lib/lock.js';
+import { outboxAction, ownerState, showLockScreen, lockNow, lockWithOtherTabs, isLockedHere, answerUnsaved } from '/lib/lock.js';
+import { makeOutbox } from '/lib/outbox.js';
 
 /* ═════════ data layer (same API + localStorage as classic) ═════════ */
 const $ = id => document.getElementById(id);
@@ -223,14 +224,13 @@ const load = k => { try { return JSON.parse(localStorage.getItem(k) || '[]'); } 
 const saveLS = () => { if (isLockedHere()) return; try { localStorage.setItem(LS, JSON.stringify(tasks)); localStorage.setItem(LSJ, JSON.stringify(journal)); } catch {} };
 /* Writes go through a persistent outbox: queued in localStorage, sent in order,
    and kept for retry on network/5xx errors so nothing is silently lost. */
-const OUTBOX = 'daybook_outbox_v1';
-let outbox = load(OUTBOX), flushing = null, warned = false;
-const saveOutbox = () => { if (isLockedHere()) return; try { localStorage.setItem(OUTBOX, JSON.stringify(outbox)); } catch {} };
-const req = (url, method, body) => { outbox.push({ url, method, body }); saveOutbox(); return flush(); };
+const outbox = makeOutbox(localStorage);
+let flushing = null, warned = false;
+const req = (url, method, body) => { outbox.push({ url, method, body }); return flush(); };
 function flush() {
-  return flushing ??= (async () => {
-    while (outbox.length) {
-      const op = outbox[0];
+  return flushing ??= outbox.alone(async () => {
+    while (outbox.size()) {
+      const op = outbox.first();
       let r;
       try { r = await fetch(op.url, { method: op.method, headers: { 'Content-Type': 'application/json' }, body: op.body && JSON.stringify(op.body) }); }
       catch { r = null; }
@@ -247,18 +247,17 @@ function flush() {
         const e = await r.json().catch(() => null);
         if (e && e.id !== op.body.id) {
           const j = journal.find(x => x.id === op.body.id); if (j) j.id = e.id;
-          outbox.forEach(o => { if (o.url === `${JAPI}/${op.body.id}`) o.url = `${JAPI}/${e.id}`; });
+          outbox.update(o => { if (o.url === `${JAPI}/${op.body.id}`) o.url = `${JAPI}/${e.id}`; });
           saveLS(); sync();
         }
       }
-      saveOutbox();
     }
     if (warned) { warned = false; toast('All changes synced'); }
     return true;
-  })().finally(() => { flushing = null; });
+  }).finally(() => { flushing = null; });
 }
 addEventListener('online', flush);
-setInterval(() => outbox.length && flush(), 30000);
+setInterval(() => outbox.size() && flush(), 30000);
 
 const CATS = {
   academics: { label: 'Academics', color: '#7FA3C8' },
@@ -630,7 +629,7 @@ function openJournal(entry) {
     const content = txt.value;
     if (j) { j.content = content; req(`${JAPI}/${j.id}`, 'PATCH', { content }); }
     else { j = { id: uid('j'), date: day, content }; journal.unshift(j); req(JAPI, 'POST', { id: j.id, date: day, content }); }
-    saveLS(); sync();
+    txt.defaultValue = content; saveLS(); sync();
     burst(hub.group.position, new THREE.Color(JCOLOR), 70); toast('Journal saved');
     setTimeout(() => select('j:' + j.id), 400);
   };
@@ -641,7 +640,13 @@ function openJournal(entry) {
   if ($('j-today')) $('j-today').onclick = () => openJournal();
 }
 $('b-journal').onclick = () => openJournal();
-$('b-lock').onclick = () => lockNow({ flush, pending: () => outbox.length, notify: toast });
+$('b-lock').onclick = () => lockNow({ flush, pending: outbox.size, unsaved, notify: toast });
+// Typed but not saved: an open journal entry, or an open task form
+function unsaved() {
+  const j = $('j-txt');
+  if (j && j.value !== j.defaultValue && $('panel').classList.contains('open')) return true;
+  return $('ov').classList.contains('open') && ($('m-title').value !== (editing?.title || '') || $('m-notes').value !== (editing?.notes || ''));
+}
 
 /* ── search: dim non-matching nodes ── */
 let query = '';
@@ -770,7 +775,7 @@ function tick() {
 
 /* ═════════ boot ═════════ */
 async function boot() {
-  lockWithOtherTabs();
+  lockWithOtherTabs(); answerUnsaved(unsaved);
   if (await ownerState() === 'locked') { $('loader').classList.add('gone'); return showLockScreen(); }
   tasks = load(LS); journal = load(LSJ);
   sync();

@@ -1,20 +1,21 @@
 import { createEditor, markdownToHtml } from '/vendor/editor.js';
 import { listNotes, rememberNote, forgetNote } from '/lib/my-notes.js';
-import { lockWithOtherTabs } from '/lib/lock.js';
+import { lockWithOtherTabs, answerUnsaved } from '/lib/lock.js';
+import { keepCopy, markSent, unsentCopy, passwordHeader } from '/lib/note-copy.js';
 
 const $ = id => document.getElementById(id);
 const statusEl = $('status');
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
 
 const [, kind, key] = location.pathname.split('/');
-const readOnly = kind === 's', DRAFT = 'note:draft';
+const readOnly = kind === 's', DRAFT = 'new-note-draft';
 // null until the server has given a new note its address
 let slug = readOnly || kind === 'new' ? null : (key || '-').toLowerCase();
 if (readOnly) document.body.classList.add('readonly');
 
 let note = null, lastSaved = '', saveTimer = null, saving = false, dirty = false, viewing = null, current = '', lastKey = 0;
 // Set when saving can't work until the page is reloaded or Daybook is unlocked
-let halted = '', leaving = false;
+let halted = '', leaving = false, deleted = false;
 let password = sessionStorage.getItem('pw:' + slug) || '';
 
 // ── helpers ──
@@ -73,7 +74,7 @@ function showActions() { ['b-share', 'm-share', 'm-link', 'm-pw', 'm-hist', 'm-d
 // ── API ──
 async function api(method, body, query = '') {
   const r = await fetch(slug ? '/api/notes/' + encodeURIComponent(slug) + query : '/api/notes', {
-    method, headers: { 'Content-Type': 'application/json', 'x-note-password': password }, body: body ? JSON.stringify(body) : undefined
+    method, headers: { 'Content-Type': 'application/json', ...passwordHeader(password) }, body: body ? JSON.stringify(body) : undefined
   });
   if (r.status === 204) return null;
   const data = await r.json().catch(() => ({}));
@@ -462,6 +463,12 @@ async function load() {
   setDoc(await toHtml(note.content));
   lastSaved = html();
   updatedLabel();
+  const unsent = unsentCopy(localStorage, slug, note);
+  if (unsent) {
+    setDoc(await toHtml(unsent.content));
+    if (unsent.changedElsewhere) resolveConflict(note, {}, 'This browser has text that was never saved');
+    else { toast('Restored text that wasn’t saved last time'); save(); }
+  }
   $('m-pw').querySelector('span').textContent = note.hasPassword ? 'Change or remove password' : 'Set password';
   remember();
 }
@@ -476,7 +483,11 @@ function showMissing(title, text) {
   $('doc-title').textContent = ''; document.title = 'Daybook';
 }
 
-const keepLocal = content => { try { localStorage.setItem(slug ? 'note:' + slug : DRAFT, content); return true; } catch { return false; } };
+// Text for a note that isn't on the server waits for the next new note, so it isn't stranded
+function keepLocal(content) {
+  if (slug && !deleted) return keepCopy(localStorage, slug, content, note ? note.updated : 0);
+  try { localStorage.setItem(DRAFT, content); return true; } catch { return false; }
+}
 
 // Resolves to true once the current text is on the server
 async function save(extra = {}) {
@@ -499,14 +510,19 @@ async function save(extra = {}) {
       showActions();
     }
     ok = true; lastSaved = snapshotHtml;
+    if (localStorage.getItem('note:' + slug) === content) markSent(localStorage, slug);
+    if (typeof extra.newPassword === 'string') {   // before any follow-up save uses the old one
+      password = extra.newPassword;
+      password ? sessionStorage.setItem('pw:' + slug, password) : sessionStorage.removeItem('pw:' + slug);
+    }
     setStatus(html() === snapshotHtml ? 'Saved' : 'Editing…'); updatedLabel(); remember();
   } catch (e) {
     if (e.status === 409 && e.data && e.data.note) { saving = false; return resolveConflict(e.data.note, extra); }
     const kept = keepLocal(content);
     if (e.status === 404 && note && note.private) { setStatus('Locked. Unlock Daybook in another tab to save', true); retry = 15000; }
     else if (e.status === 404) {
-      // The next new note starts with this text, so it isn't stranded at a dead address
-      try { localStorage.setItem(DRAFT, content); } catch {}
+      deleted = true; keepLocal(content);
+      localStorage.removeItem('note:' + slug); markSent(localStorage, slug);
       halted = 'This note was deleted. Your text is kept in this browser'; setStatus(halted, true);
       forgetNote(localStorage, slug);
     }
@@ -527,14 +543,15 @@ async function saveNow(extra) {
   return save(extra);
 }
 
-async function resolveConflict(theirs, extra) {
+async function resolveConflict(theirs, extra, title = 'This document changed somewhere else') {
   setStatus('Changed elsewhere', true);
-  const keep = await ask({ title: 'This document changed somewhere else',
+  const keep = await ask({ title,
     text: 'It was saved from another tab or device at ' + new Date(theirs.updated).toLocaleTimeString([], { timeStyle: 'short' }) +
       '. Keep your version, or load theirs? Whichever you don’t keep stays in version history',
     type: 'none', ok: 'Keep mine', cancelLabel: 'Load theirs' });
   if (keep !== null) return save({ ...extra, force: true, snapshot: true });
   try { localStorage.setItem('note-discarded:' + slug, html()); } catch {}
+  markSent(localStorage, slug);
   note = theirs; setDoc(await toHtml(theirs.content)); lastSaved = html(); updatedLabel(); setStatus('Loaded latest');
 }
 
@@ -559,6 +576,8 @@ window.addEventListener('beforeunload', e => { if (!readOnly && !viewing && !lea
 // Locking Daybook in another tab closes private notes here too
 lockWithOtherTabs(window, () => { if (note && note.private) { leaving = true; location.reload(); } });
 
+answerUnsaved(() => !!(note && note.private) && html() !== lastSaved);
+
 // ── password, delete ──
 $('m-pw').onclick = async () => {
   const has = note && note.hasPassword;
@@ -567,7 +586,6 @@ $('m-pw').onclick = async () => {
     ok: 'Save', placeholder: 'Password' });
   if (v === null) return;
   if (!(await saveNow({ newPassword: v })) || note.hasPassword !== !!v) return toast('Password not changed. Try again');
-  password = v; v ? sessionStorage.setItem('pw:' + slug, v) : sessionStorage.removeItem('pw:' + slug);
   $('m-pw').querySelector('span').textContent = v ? 'Change or remove password' : 'Set password';
   toast(v ? 'Password set' : 'Password removed');
 };

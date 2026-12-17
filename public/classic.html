@@ -1212,16 +1212,18 @@ function lsLoad(){try{return JSON.parse(localStorage.getItem(LS_KEY)||'[]');}cat
 function lsSave(){if(localStorage.getItem('daybook_locked')==='1')return;try{localStorage.setItem(LS_KEY,JSON.stringify(tasks));}catch{}}
 
 /* ── API calls: persistent outbox (shared with index.html), retried on failure ── */
-const OUTBOX='daybook_outbox_v1';
-let outbox=(()=>{try{return JSON.parse(localStorage.getItem(OUTBOX)||'[]');}catch{return[];}})(),flushing=null;
-function saveOutbox(){if(localStorage.getItem('daybook_locked')==='1')return;try{localStorage.setItem(OUTBOX,JSON.stringify(outbox));}catch{}}
-function enqueue(url,method,body){outbox.push({url,method,body});saveOutbox();return flush();}
 const lockLib=import('/lib/lock.js');
+const outboxLib=import('/lib/outbox.js').then(m=>m.makeOutbox(localStorage));
+let flushing=null;
+function enqueue(url,method,body){
+  body=body&&JSON.parse(JSON.stringify(body)); // as it is now, in case the task changes again
+  return outboxLib.then(outbox=>{outbox.push({url,method,body});return flush();});
+}
 function flush(){
-  return flushing??=(async()=>{
+  return flushing??=outboxLib.then(outbox=>outbox.alone(async()=>{
     const {outboxAction,showLockScreen}=await lockLib;
-    while(outbox.length){
-      const op=outbox[0];let r;
+    while(outbox.size()){
+      const op=outbox.first();let r;
       try{r=await fetch(op.url,{method:op.method,headers:{'Content-Type':'application/json'},body:op.body&&JSON.stringify(op.body)});}
       catch{r=null;}
       const next=outboxAction(r&&r.status);
@@ -1229,21 +1231,20 @@ function flush(){
       if(next==='retry'){console.warn('Daybook: offline, changes queued for retry');return false;}
       outbox.shift();
       if(next==='drop')console.error('Daybook: save rejected',op,r.status);
-      saveOutbox();
     }
     return true;
-  })().finally(()=>{flushing=null;});
+  })).finally(()=>{flushing=null;});
 }
 addEventListener('online',flush);
-setInterval(()=>outbox.length&&flush(),30000);
+setInterval(()=>outboxLib.then(outbox=>outbox.size()&&flush()),30000);
 const apiCreate=t=>enqueue(API,'POST',t);
 const apiPatch=(id,p)=>enqueue(`${API}/${id}`,'PATCH',p);
 const apiDel=id=>enqueue(`${API}/${id}`,'DELETE');
 
 /* ── init: load local first, then sync from remote ─── */
 async function init(){
-  const {ownerState,showLockScreen,lockWithOtherTabs}=await lockLib;
-  lockWithOtherTabs();
+  const {ownerState,showLockScreen,lockWithOtherTabs,answerUnsaved}=await lockLib;
+  lockWithOtherTabs();answerUnsaved(unsaved);
   if(await ownerState()==='locked')return showLockScreen();
   tasks=lsLoad();
   render();
@@ -1875,9 +1876,15 @@ function renderMobileStats(){
 
 /* ── start ──────────────────────────────────────────── */
 setGreeting();
+// Typed but not saved: the add form, or an open task window
+function unsaved(){
+  if($('f-title').value.trim()||$('f-notes').value.trim())return true;
+  const t=tasks.find(x=>x.id===editingId);
+  return overlay.classList.contains('open')&&($('m-title').value!==(t?.title||'')||$('m-notes').value!==(t?.notes||''));
+}
 $('b-lock').onclick=$('m-lock').onclick=async()=>{
-  const {lockNow}=await lockLib;
-  lockNow({flush,pending:()=>outbox.length,notify:m=>{const el=$('lock-msg');el.textContent=m;el.hidden=false;setTimeout(()=>{el.hidden=true;},4000);}});
+  const {lockNow}=await lockLib,outbox=await outboxLib;
+  lockNow({flush,pending:outbox.size,unsaved,notify:m=>{const el=$('lock-msg');el.textContent=m;el.hidden=false;setTimeout(()=>{el.hidden=true;},4000);}});
 };
 init();
 </script>

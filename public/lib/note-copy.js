@@ -1,0 +1,17 @@
+// This browser's copy of a note, marked until the server has it. The mark holds
+// the server version the text was based on.
+export function keepCopy(storage, slug, content, baseUpdated) {
+  try { storage.setItem('note:' + slug, content); storage.setItem('note-unsent:' + slug, String(baseUpdated || 0)); return true; }
+  catch { return false; }
+}
+export const markSent = (storage, slug) => storage.removeItem('note-unsent:' + slug);
+
+// Text that never reached the server, or null
+export function unsentCopy(storage, slug, note) {
+  const base = storage.getItem('note-unsent:' + slug), content = storage.getItem('note:' + slug);
+  if (base === null || content === null || content === note.content) return null;
+  return { content, changedElsewhere: Number(base) !== note.updated };
+}
+
+// Headers only carry plain characters, and lose spaces at the ends
+export const passwordHeader = password => ({ 'x-note-password': encodeURIComponent(password) });
