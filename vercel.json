@@ -124,8 +124,12 @@
   ],
   "rewrites": [
     {
-      "source": "/n",
+      "source": "/new",
       "destination": "/note.html"
+    },
+    {
+      "source": "/n",
+      "destination": "/notes.html"
     },
     {
       "source": "/n/:slug",
@@ -133,7 +137,7 @@
     },
     {
       "source": "/notes",
-      "destination": "/note.html"
+      "destination": "/notes.html"
     },
     {
       "source": "/notes/:slug",

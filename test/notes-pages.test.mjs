@@ -1,0 +1,37 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { JSDOM } from 'jsdom';
+
+const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
+
+test('routes', () => {
+  const { rewrites } = JSON.parse(read('vercel.json'));
+  const to = Object.fromEntries(rewrites.map(r => [r.source, r.destination]));
+  for (const [src, dest] of [['/n', '/notes.html'], ['/notes', '/notes.html'], ['/new', '/note.html'], ['/n/:slug', '/note.html'], ['/notes/:slug', '/note.html'], ['/s/:id', '/note.html']]) assert.equal(to[src], dest, src);
+});
+
+test('no guessable addresses', () => {
+  assert.doesNotMatch(read('public/note.js'), /Math\.random/);
+  assert.doesNotMatch(read('public/note.html'), /id="slug"/);
+});
+
+test('logo goes to My notes, and no note page has inline scripts', () => {
+  for (const f of ['public/note.html', 'public/notes.html']) {
+    assert.match(read(f), /<a class="brand" href="\/n">/, f);
+    assert.doesNotMatch(read(f), /<script(?![^>]*\ssrc="\/)[^>]*>|<[^>]+\son[a-z]+=/i, f);
+  }
+});
+
+test('titles are shown as text', async () => {
+  const { window } = new JSDOM('<ul id="x"></ul>');
+  globalThis.document = window.document;
+  const { renderNotes } = await import('../public/notes.js');
+  const ul = document.getElementById('x'), title = '<img src=x onerror=alert(1)>';
+  renderNotes(ul, [{ slug: 'a"b', title, updated: 5, private: false }], () => {});
+  assert.equal(ul.querySelector('img'), null);
+  assert.equal(ul.querySelector('a').textContent, title);
+  assert.equal(ul.querySelector('a').getAttribute('href'), '/n/a%22b');
+  renderNotes(ul, [], () => {});
+  assert.equal(ul.children.length, 0);
+});

@@ -1,19 +1,20 @@
 import { createEditor, markdownToHtml } from '/vendor/editor.js';
+import { listNotes, rememberNote, forgetNote } from '/lib/my-notes.js';
+import { lockWithOtherTabs } from '/lib/lock.js';
 
 const $ = id => document.getElementById(id);
 const statusEl = $('status');
-const SLUG_RE = /^[a-z0-9][a-z0-9_-]{0,63}$/;
-const randomSlug = () => Math.random().toString(36).slice(2, 9);
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
 
 const [, kind, key] = location.pathname.split('/');
-const BASE = kind === 'notes' ? '/notes/' : '/n/';
-if (kind !== 's' && (!key || !SLUG_RE.test(key.toLowerCase()))) location.replace(BASE + randomSlug());
-const readOnly = kind === 's';
-const slug = readOnly ? null : (key || '').toLowerCase();
+const readOnly = kind === 's', DRAFT = 'note:draft';
+// null until the server has given a new note its address
+let slug = readOnly || kind === 'new' ? null : (key || '-').toLowerCase();
 if (readOnly) document.body.classList.add('readonly');
 
 let note = null, lastSaved = '', saveTimer = null, saving = false, dirty = false, viewing = null, current = '', lastKey = 0;
+// Set when saving can't work until the page is reloaded or Daybook is unlocked
+let halted = '', leaving = false;
 let password = sessionStorage.getItem('pw:' + slug) || '';
 
 // ── helpers ──
@@ -50,18 +51,28 @@ function ask({ title, text = '', placeholder = '', type = 'password', value = ''
 }
 const dialogOpen = () => $('dlg').classList.contains('open');
 
-// ── recent documents (this browser only) ──
-const recentList = () => JSON.parse(localStorage.getItem('recent-notes') || '[]');
-function remember(s) { localStorage.setItem('recent-notes', JSON.stringify([s, ...recentList().filter(x => x !== s)].slice(0, 8))); }
-function renderRecent() {
-  const list = recentList().filter(x => x !== slug);
-  $('recent-wrap').hidden = !list.length || readOnly; $('recent').innerHTML = '';
-  list.forEach(s => { const a = document.createElement('a'); a.className = 'it'; a.href = BASE + s; a.textContent = s; $('recent').appendChild(a); });
+// ── this browser's notes ──
+function remember() {
+  rememberNote(localStorage, { slug, title: docTitle(), updated: note.updated, private: note.private });
+  showTitle(); renderRecent();
 }
+function showTitle() {
+  const t = slug || !isEmptyDoc() ? docTitle() : 'New note';
+  $('doc-title').textContent = t; document.title = t + ' · Daybook';
+}
+function renderRecent() {
+  const list = listNotes(localStorage).filter(n => n.slug !== slug).slice(0, 6);
+  $('recent-wrap').hidden = !list.length || readOnly; $('recent').innerHTML = '';
+  const link = (href, text) => { const a = document.createElement('a'); a.className = 'it'; a.href = href; a.textContent = text; $('recent').appendChild(a); };
+  list.forEach(n => link('/n/' + encodeURIComponent(n.slug), n.title));
+  link('/n', 'All notes');
+}
+// Sharing, password, history and delete need a note that exists
+function showActions() { ['b-share', 'm-share', 'm-link', 'm-pw', 'm-hist', 'm-del'].forEach(id => $(id).hidden = readOnly || !slug); }
 
 // ── API ──
 async function api(method, body, query = '') {
-  const r = await fetch('/api/notes/' + encodeURIComponent(slug) + query, {
+  const r = await fetch(slug ? '/api/notes/' + encodeURIComponent(slug) + query : '/api/notes', {
     method, headers: { 'Content-Type': 'application/json', 'x-note-password': password }, body: body ? JSON.stringify(body) : undefined
   });
   if (r.status === 204) return null;
@@ -296,12 +307,13 @@ async function shareLink() {
   else toast('Write something first, then share');
 }
 $('b-share').onclick = shareLink; $('m-share').onclick = shareLink;
-$('m-link').onclick = () => copy(location.origin + BASE + slug, 'Edit link copied');
-$('b-new').onclick = () => location.href = BASE + randomSlug();
+$('m-link').onclick = () => copy(location.origin + '/n/' + slug, 'Edit link copied');
+$('b-new').onclick = () => location.href = '/new';
 
 // ── downloads ──
-const docTitle = () => (editor.getText().split('\n').find(l => l.trim()) || slug || 'document').trim().slice(0, 80);
-const fileBase = () => slug || 'document';
+const docTitle = () => (editor.getText().split('\n').find(l => l.trim()) || 'Untitled').trim().slice(0, 80);
+// Never the address: it would give the file's recipients edit access
+const fileBase = () => docTitle().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'note';
 function download(name, type, data) {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([data], { type })); a.download = name; a.click();
@@ -420,54 +432,99 @@ $('f-all').onclick = () => {
 async function load() {
   if (readOnly) {
     document.title = 'Shared document · Daybook';
-    $('slug').replaceWith(Object.assign(document.createElement('span'), { textContent: 'Shared document · view only', style: 'font-size:15px;color:var(--ink)' }));
+    $('doc-title').textContent = 'Shared note · view only';
     document.querySelectorAll('#m-share,#m-link,#m-pw,#m-hist,#m-find').forEach(b => b.hidden = true);
     const r = await fetch('/api/shared/' + encodeURIComponent(key));
     if (!r.ok) setDoc('<p>This document does not exist or was deleted.</p>');
     else { note = await r.json(); setDoc(await toHtml(note.content)); updatedLabel(); document.title = docTitle() + ' · Daybook'; }
     return;
   }
-  $('slug').value = slug; $('base').textContent = BASE;
+  if (kind === 'new') {
+    lastSaved = html();
+    const draft = localStorage.getItem(DRAFT);   // text that couldn't be saved last time
+    if (draft) { setDoc(draft); save(); }
+    return;
+  }
   try {
     note = await api('GET');
   } catch (e) {
+    if (e.status === 404 || e.status === 400) return showMissing("This note doesn't exist or is private", 'Check the link. If it’s yours, unlock Daybook first.');
+    if (e.status === 429) return showMissing('Too many tries', 'Wait a few minutes, then reload.');
     if (!e.locked) {
       setStatus('Offline. Showing this browser’s copy', true);
       setDoc(await toHtml(localStorage.getItem('note:' + slug) || '')); lastSaved = html(); return;
     }
     $('loading').classList.add('gone');
-    await ask({ title: 'This document is locked', text: 'Enter the password to open ' + BASE + slug, ok: 'Open', cancel: false,
-      validate: async v => { password = v; try { note = await api('GET'); return ''; } catch { return 'Wrong password'; } } });
+    await ask({ title: 'This document is locked', text: 'Enter this note’s password', ok: 'Open', cancel: false,
+      validate: async v => { password = v; try { note = await api('GET'); return ''; } catch (e) { return e.status === 429 ? 'Too many tries. Wait a few minutes' : e.locked ? 'Wrong password' : 'Can’t connect. Try again'; } } });
     sessionStorage.setItem('pw:' + slug, password);
   }
   setDoc(await toHtml(note.content));
   lastSaved = html();
   updatedLabel();
-  document.title = (note.content ? docTitle() : slug) + ' · Daybook';
   $('m-pw').querySelector('span').textContent = note.hasPassword ? 'Change or remove password' : 'Set password';
-  if (note.updated) remember(slug);
-  renderRecent();
+  remember();
 }
 
+function showMissing(title, text) {
+  halted = title;
+  document.querySelectorAll('.top .btn,.toolbar,.work,footer').forEach(el => el.hidden = true);
+  const box = document.createElement('main'); box.className = 'missing';
+  box.innerHTML = '<h1></h1><p></p><p><a href="/n">My notes</a><a href="/">Unlock Daybook</a></p>';
+  box.querySelector('h1').textContent = title; box.querySelector('p').textContent = text;
+  document.querySelector('.top').after(box);
+  $('doc-title').textContent = ''; document.title = 'Daybook';
+}
+
+const keepLocal = content => { try { localStorage.setItem(slug ? 'note:' + slug : DRAFT, content); return true; } catch { return false; } };
+
+// Resolves to true once the current text is on the server
 async function save(extra = {}) {
-  if (readOnly || viewing) return;
+  if (readOnly || viewing) return false;
   clearTimeout(saveTimer); saveTimer = null;
-  if (saving) { dirty = true; return; }
-  saving = true; dirty = false; setStatus('Saving…');
+  if (saving) { dirty = true; return false; }
   const snapshotHtml = html(), content = isEmptyDoc() ? '' : snapshotHtml;
-  try { localStorage.setItem('note:' + slug, content); } catch {}
+  if (halted) { keepLocal(content); setStatus(halted, true); return false; }
+  if (!slug && !content) { lastSaved = snapshotHtml; localStorage.removeItem(DRAFT); setStatus(''); return false; }
+  saving = true; dirty = false; setStatus('Saving…');
+  if (slug) keepLocal(content);
+  let retry = 0, ok = false;
   try {
-    note = await api('PUT', { content, baseUpdated: note ? note.updated : 0, ...extra });
-    lastSaved = snapshotHtml;
-    setStatus(html() === snapshotHtml ? 'Saved' : 'Editing…'); updatedLabel(); remember(slug); renderRecent();
-    document.title = docTitle() + ' · Daybook';
+    if (slug) note = await api('PUT', { content, baseUpdated: note ? note.updated : 0, ...extra });
+    else {
+      note = await api('POST', { content });
+      slug = note.slug;
+      history.replaceState(null, '', '/n/' + slug);
+      localStorage.removeItem(DRAFT);
+      showActions();
+    }
+    ok = true; lastSaved = snapshotHtml;
+    setStatus(html() === snapshotHtml ? 'Saved' : 'Editing…'); updatedLabel(); remember();
   } catch (e) {
     if (e.status === 409 && e.data && e.data.note) { saving = false; return resolveConflict(e.data.note, extra); }
-    setStatus(e.locked ? 'Locked. Reload to unlock' : e.status === 413 ? 'Too large to save. Remove some images' : 'Offline. Kept in this browser', true);
+    const kept = keepLocal(content);
+    if (e.status === 404 && note && note.private) { setStatus('Locked. Unlock Daybook in another tab to save', true); retry = 15000; }
+    else if (e.status === 404) {
+      // The next new note starts with this text, so it isn't stranded at a dead address
+      try { localStorage.setItem(DRAFT, content); } catch {}
+      halted = 'This note was deleted. Your text is kept in this browser'; setStatus(halted, true);
+      forgetNote(localStorage, slug);
+    }
+    else if (e.locked) { halted = 'Locked. Reload to unlock'; setStatus(halted, true); }
+    else if (e.status === 413) setStatus('Too large to save. Remove some images', true);
+    else if (e.status === 429) { setStatus('Too many tries. Wait a few minutes', true); retry = 60000; }
+    else { setStatus(kept ? 'Offline. Kept in this browser' : 'Offline. Not saved yet', true); retry = 5000; }
   } finally {
     saving = false;
-    if (dirty || (html() !== lastSaved && !saveTimer && !viewing)) save();
+    if (ok && (dirty || (html() !== lastSaved && !saveTimer && !viewing))) save();
+    else if (retry && !saveTimer) saveTimer = setTimeout(() => { saveTimer = null; save(); }, retry);
   }
+  return ok;
+}
+// Like save, but waits for a save already under way instead of folding into it
+async function saveNow(extra) {
+  while (saving) await new Promise(r => setTimeout(r, 50));
+  return save(extra);
 }
 
 async function resolveConflict(theirs, extra) {
@@ -483,7 +540,7 @@ async function resolveConflict(theirs, extra) {
 
 // live refresh: pick up edits made elsewhere while this tab is idle
 setInterval(async () => {
-  if (readOnly || !note || document.hidden || saving || saveTimer || viewing || dialogOpen() || html() !== lastSaved || Date.now() - lastKey < 5000) return;
+  if (readOnly || halted || !note || document.hidden || saving || saveTimer || viewing || dialogOpen() || html() !== lastSaved || Date.now() - lastKey < 5000) return;
   try {
     const fresh = await api('GET', null, '?since=' + (note.updated || 0));
     if (!fresh || fresh.updated <= note.updated || html() !== lastSaved) return;
@@ -491,50 +548,38 @@ setInterval(async () => {
     note = fresh; setDoc(await toHtml(fresh.content)); lastSaved = html();
     const max = editor.state.doc.content.size - 1;
     try { editor.commands.setTextSelection({ from: Math.min(from, max), to: Math.min(to, max) }); } catch {}
-    updatedLabel(); toast('Updated from another device');
-  } catch {}
+    updatedLabel(); remember(); toast('Updated from another device');
+  } catch (e) {
+    if (e.locked) { halted = 'Locked. Reload to unlock'; setStatus(halted, true); }
+  }
 }, 15000);
 
-window.addEventListener('beforeunload', e => { if (!readOnly && !viewing && (saveTimer || saving || html() !== lastSaved)) { save(); e.preventDefault(); } });
+window.addEventListener('beforeunload', e => { if (!readOnly && !viewing && !leaving && !(halted && html() === lastSaved) && (saveTimer || saving || html() !== lastSaved)) { save(); e.preventDefault(); } });
 
-// ── password, delete, address ──
+// Locking Daybook in another tab closes private notes here too
+lockWithOtherTabs(window, () => { if (note && note.private) { leaving = true; location.reload(); } });
+
+// ── password, delete ──
 $('m-pw').onclick = async () => {
   const has = note && note.hasPassword;
   const v = await ask({ title: has ? 'Change password' : 'Set a password',
     text: has ? 'Enter a new password, or leave it empty to remove it' : 'Anyone opening the edit link will need it. Read-only links keep working',
     ok: 'Save', placeholder: 'Password' });
   if (v === null) return;
-  await save({ newPassword: v });
+  if (!(await saveNow({ newPassword: v })) || note.hasPassword !== !!v) return toast('Password not changed. Try again');
   password = v; v ? sessionStorage.setItem('pw:' + slug, v) : sessionStorage.removeItem('pw:' + slug);
   $('m-pw').querySelector('span').textContent = v ? 'Change or remove password' : 'Set password';
   toast(v ? 'Password set' : 'Password removed');
 };
 $('m-del').onclick = async () => {
-  const ok = await ask({ title: 'Delete this document?', text: BASE + slug + ', its history and its read-only link will stop working. This can’t be undone', type: 'none', ok: 'Delete' });
+  const ok = await ask({ title: 'Delete this document?', text: 'The note, its history and its read-only link will stop working for everyone. This can’t be undone', type: 'none', ok: 'Delete' });
   if (ok === null) return;
   clearTimeout(saveTimer); saveTimer = null;
   try { await api('DELETE'); } catch { toast('Could not delete'); return; }
   localStorage.removeItem('note:' + slug); lastSaved = html();
-  localStorage.setItem('recent-notes', JSON.stringify(recentList().filter(x => x !== slug)));
-  location.href = BASE + randomSlug();
+  forgetNote(localStorage, slug); leaving = true;
+  location.href = '/n';
 };
-$('slug').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); if (e.key === 'Escape') { e.target.value = slug; e.target.blur(); } });
-$('slug').addEventListener('change', async e => {
-  const s = e.target.value.trim().toLowerCase().replace(/\s+/g, '-');
-  if (!SLUG_RE.test(s)) { e.target.value = slug; toast('Use letters, numbers, - and _'); return; }
-  if (s === slug) return;
-  const copyIt = isEmptyDoc() ? null : await ask({ title: 'Go to ' + BASE + s, text: 'Copy this document to the new address, or just open whatever is there?', type: 'none', ok: 'Copy it there', cancelLabel: 'Just open' });
-  if (copyIt !== null) {
-    await save();
-    try {
-      const r = await fetch('/api/notes/' + s, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content: html(), baseUpdated: 0 }) });
-      if (r.status === 409 || r.status === 401) { e.target.value = slug; return toast(BASE + s + ' already has a document'); }
-      if (!r.ok) throw new Error();
-    } catch { e.target.value = slug; return toast('Could not copy'); }
-  }
-  location.href = BASE + s;
-});
-
 // ── version history ──
 async function openHistory() {
   if (saveTimer || html() !== lastSaved) await save();
@@ -576,7 +621,7 @@ $('h-restore').onclick = async () => {
   if (!viewing) return;
   const when = viewing.created;
   viewing = null; editor.setEditable(true); document.body.classList.remove('viewing'); $('drawer').classList.remove('open');
-  await save({ snapshot: true });
+  if (!(await saveNow({ snapshot: true }))) return toast('Not saved yet. It will keep trying');
   toast('Restored version from ' + fmtWhen(when));
 };
 $('m-find').onclick = openFind;
@@ -598,7 +643,8 @@ document.addEventListener('keydown', e => {
   else if (e.key === 'Escape') { closePops(); closeFind(); closeHistory(); }
 });
 
+showActions(); renderRecent();
 load().catch(() => setStatus('Could not open this document', true)).finally(() => {
   $('loading').classList.add('gone'); refreshInfo(); refreshToolbar();
-  if (!readOnly) editor.commands.focus('end');
+  if (!readOnly && !halted) editor.commands.focus('end');
 });

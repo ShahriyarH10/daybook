@@ -32,6 +32,8 @@ export function clearPrivateData(storage) {
     storage.removeItem('note:' + n.slug); storage.removeItem('note-discarded:' + n.slug);
     sessionStorage.removeItem('pw:' + n.slug);
   }
+  // Every note from before random addresses is private, whether or not this browser's list says so
+  for (const k of Object.keys(storage)) if (/^note(-discarded)?:(?!draft$)(?![0-9a-f]{32}$)/.test(k)) storage.removeItem(k);
   hidePrivateTitles(storage);
 }
 

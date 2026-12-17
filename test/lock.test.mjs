@@ -5,6 +5,7 @@ import { JSDOM } from 'jsdom';
 import { outboxAction, ownerState, clearPrivateData, lockNow, showLockScreen, lockWithOtherTabs } from '../public/lib/lock.js';
 import { listNotes, rememberNote, forgetNote, hidePrivateTitles } from '../public/lib/my-notes.js';
 
+const FRIEND = 'f'.repeat(32);
 let storage, win;
 beforeEach(() => {
   win = new JSDOM('<!DOCTYPE html><body><div id="app">SECRET</div><div class="away" hidden></div></body>', { url: 'https://daybook.test/' }).window;
@@ -32,17 +33,24 @@ test('ownerState, including offline', async () => {
 function fill() {
   for (const k of ['daybook_tasks_v1', 'daybook_journal_v1', 'daybook_outbox_v1']) storage.setItem(k, '[1]');
   rememberNote(storage, { slug: 'diary', title: 'SECRET title', updated: 2, private: true });
-  rememberNote(storage, { slug: 'friend', title: 'Trip', updated: 1, private: false });
-  for (const s of ['diary', 'friend']) { storage.setItem('note:' + s, s); storage.setItem('note-discarded:' + s, s); sessionStorage.setItem('pw:' + s, s); }
+  rememberNote(storage, { slug: FRIEND, title: 'Trip', updated: 1, private: false });
+  for (const s of ['diary', FRIEND]) { storage.setItem('note:' + s, s); storage.setItem('note-discarded:' + s, s); sessionStorage.setItem('pw:' + s, s); }
 }
 
 test('clearPrivateData', () => {
   fill(); clearPrivateData(storage);
   for (const k of ['daybook_tasks_v1', 'daybook_journal_v1', 'daybook_outbox_v1', 'note:diary', 'note-discarded:diary']) assert.equal(storage.getItem(k), null, k);
   assert.equal(sessionStorage.getItem('pw:diary'), null);
-  assert.equal(storage.getItem('note:friend'), 'friend');
+  assert.equal(storage.getItem('note:' + FRIEND), FRIEND);
   assert.equal(storage.getItem('daybook_locked'), '1');
-  assert.deepEqual(listNotes(storage).map(n => [n.slug, n.title]).sort(), [['diary', 'diary'], ['friend', 'Trip']]);
+  assert.deepEqual(listNotes(storage).map(n => [n.slug, n.title]).sort(), [['diary', 'diary'], [FRIEND, 'Trip']]);
+});
+
+test('copies of notes from before random addresses are cleared too', () => {
+  const hex = 'a'.repeat(32);
+  for (const k of ['note:shopping', 'note-discarded:shopping', 'note:' + hex, 'note:draft', 'other']) storage.setItem(k, 'x');
+  clearPrivateData(storage);
+  assert.deepEqual(Object.keys(storage).filter(k => storage.getItem(k) === 'x').sort(), ['note:' + hex, 'note:draft', 'other']);
 });
 
 test('my-notes', () => {
