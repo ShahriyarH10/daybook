@@ -874,6 +874,7 @@ input,select,textarea{font-family:inherit;color:var(--ink);outline:none;}
         <i class="ti ti-search" id="search-icon"></i>
         <input type="text" id="inp-search" placeholder="Search">
       </div>
+      <button class="btn btn-ghost" id="b-password" title="Change password" aria-label="Change password"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="m10.8 12.2 9.2-9.2M17 6l3 3M14 9l2 2"/></svg></button>
       <button class="btn btn-ghost" id="b-lock" title="Lock" aria-label="Lock"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></button>
       <button class="btn btn-ink" id="btn-add-open">
         <i class="ti ti-plus"></i><span class="btn-label"> New task</span>
@@ -1028,6 +1029,7 @@ input,select,textarea{font-family:inherit;color:var(--ink);outline:none;}
     <span class="m-title">My tasks</span>
   </div>
   <div class="m-header-right">
+    <button class="m-icon-btn" id="m-password" aria-label="Change password"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="m10.8 12.2 9.2-9.2M17 6l3 3M14 9l2 2"/></svg></button>
     <button class="m-icon-btn" id="m-lock" aria-label="Lock"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></button>
     <button class="m-icon-btn" id="m-search-btn" aria-label="Search">
       <i class="ti ti-search"></i>
@@ -1882,9 +1884,14 @@ function unsaved(){
   const t=tasks.find(x=>x.id===editingId);
   return overlay.classList.contains('open')&&($('m-title').value!==(t?.title||'')||$('m-notes').value!==(t?.notes||''));
 }
+const lockMsg=m=>{const el=$('lock-msg');el.textContent=m;el.hidden=false;setTimeout(()=>{el.hidden=true;},4000);};
+$('b-password').onclick=$('m-password').onclick=async()=>{
+  const [{showChangePassword},{showLockScreen}]=await Promise.all([import('/lib/change-password.js'),lockLib]);
+  showChangePassword({notify:lockMsg,onLocked:()=>showLockScreen({onUnlock:flush})});
+};
 $('b-lock').onclick=$('m-lock').onclick=async()=>{
   const {lockNow}=await lockLib,outbox=await outboxLib;
-  lockNow({flush,pending:outbox.size,unsaved,notify:m=>{const el=$('lock-msg');el.textContent=m;el.hidden=false;setTimeout(()=>{el.hidden=true;},4000);}});
+  lockNow({flush,pending:outbox.size,unsaved,notify:lockMsg});
 };
 init();
 </script>

@@ -166,6 +166,7 @@ button,input,select,textarea{font:inherit;color:inherit}
   <div class="date" id="date"></div>
   <div class="grow"></div>
   <label class="search glass"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" placeholder="Search" autocomplete="off" aria-label="Search tasks"></label>
+  <button class="btn btn-ghost" id="b-password" title="Change password" aria-label="Change password"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="m10.8 12.2 9.2-9.2M17 6l3 3M14 9l2 2"/></svg></button>
   <button class="btn btn-ghost" id="b-lock" title="Lock" aria-label="Lock"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></button>
   <button class="btn btn-ghost" id="b-journal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.4 3.6a2 2 0 0 1 2.9 2.9L7 18.8l-4 1 1-4Z"/></svg>Journal</button>
   <button class="btn btn-accent" id="b-add"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Task</button>
@@ -213,6 +214,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { doneOnDay, insertLine } from '/lib/done-today.js';
 import { outboxAction, ownerState, showLockScreen, lockNow, lockWithOtherTabs, isLockedHere, answerUnsaved } from '/lib/lock.js';
 import { makeOutbox } from '/lib/outbox.js';
+import { showChangePassword } from '/lib/change-password.js';
 
 /* ═════════ data layer (same API + localStorage as classic) ═════════ */
 const $ = id => document.getElementById(id);
@@ -640,6 +642,7 @@ function openJournal(entry) {
   if ($('j-today')) $('j-today').onclick = () => openJournal();
 }
 $('b-journal').onclick = () => openJournal();
+$('b-password').onclick = () => showChangePassword({ notify: toast, onLocked: () => showLockScreen({ onUnlock: flush }) });
 $('b-lock').onclick = () => lockNow({ flush, pending: outbox.size, unsaved, notify: toast });
 // Typed but not saved: an open journal entry, or an open task form
 function unsaved() {
