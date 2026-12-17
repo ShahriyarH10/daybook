@@ -46,6 +46,14 @@ test('a note cannot restyle or cover the page', () => {
   for (const c of ['#ffe08a', 'rgb(255, 224, 138)', 'yellow']) assert.match(render(`<p><mark data-color="${c}">m</mark></p>`)[0], /<mark[^>]*background-color/);
 });
 
+test('text colour, size and font cannot smuggle in other styles', () => {
+  const evil = `var(--x, ');position:fixed;inset:0;z-index:99999;x:(')`;
+  for (const prop of ['color', 'font-size', 'font-family']) {
+    for (const out of render(`<p><span style="${prop}: ${evil}">x</span></p>`)) assert.doesNotMatch(out, /fixed|inset|z-index|var\(/, prop);
+  }
+  assert.match(render('<p><span style="font-family: \'JetBrains Mono\', monospace">x</span></p>')[0], /JetBrains Mono/);
+});
+
 test('hostile markdown is dropped', () => {
   const md = 'start\n\n[a](javascript:alert(1)) [d](data:text/html,x)\n\n' + HOSTILE;
   for (const h of render(markdownToHtml(md))) { assertSafe(h); assert.match(h, /start/); }

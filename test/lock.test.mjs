@@ -160,7 +160,7 @@ test('other tabs, and pages restored with Back, lock too', () => {
 });
 
 test('both task pages check the lock before showing saved tasks', () => {
-  const read = f => readFileSync(new URL('../public/' + f, import.meta.url), 'utf8');
+  const read = f => ['html', 'js'].map(x => readFileSync(new URL('../public/' + f.replace('html', x), import.meta.url), 'utf8')).join('\n');
   for (const [f, start, first] of [['index.html', 'async function boot()', 'tasks = load(LS)'], ['classic.html', 'async function init()', 'tasks=lsLoad()']]) {
     const html = read(f), body = html.slice(html.indexOf(start));
     assert.match(html, /outboxAction\(/);

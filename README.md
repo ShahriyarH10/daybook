@@ -24,6 +24,7 @@ api/            serverless functions (files starting with _ are shared helpers)
   notes*, shared*   notes by edit address, and view-only notes
 public/         pages: index.html and classic.html (tasks), notes.html (My notes), note.html (editor)
 src/editor.js   editor source, bundled to public/vendor/editor.js
+src/            sources of public/vendor (`npm run build:editor`, `npm run build:three`)
 scripts/        hash-password.mjs, dev.mjs
 schema.sql      database tables; safe to run again
 vercel.json     addresses and security headers

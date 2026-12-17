@@ -29,12 +29,14 @@
     "@tiptap/extension-underline": "^2.27.3",
     "@tiptap/pm": "^2.27.3",
     "@tiptap/starter-kit": "^2.27.3",
-    "esbuild": "^0.24.2",
+    "esbuild": "^0.28.2",
     "jsdom": "^31.3.0",
-    "marked": "^12.0.2"
+    "marked": "^12.0.2",
+    "three": "^0.160.0"
   },
   "scripts": {
     "build:editor": "esbuild src/editor.js --bundle --minify --format=esm --outfile=public/vendor/editor.js",
+    "build:three": "esbuild src/three.js --bundle --minify --format=esm --outfile=public/vendor/three.js",
     "test": "node --test test/",
     "dev:local": "node scripts/dev.mjs"
   }

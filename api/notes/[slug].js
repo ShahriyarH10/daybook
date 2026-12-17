@@ -1,7 +1,7 @@
 import { sql } from '../_db.js';
 import { isOwner, sameOrigin } from '../_auth.js';
 import { take, refund, WRONG_PW } from '../_limits.js';
-import { SLUG_RE, MAX_LEN, hashPassword, checkPassword, rowToNote } from '../_notes.js';
+import { SLUG_RE, MAX_LEN, MAX_HISTORY, hashPassword, checkPassword, rowToNote } from '../_notes.js';
 
 // True when the request may open the note; otherwise the refusal has been sent.
 // Only actual guesses count toward the limit, and correct ones are given back.
@@ -60,6 +60,8 @@ export default async function handler(req, res) {
       const text = typeof content === 'string' ? content : row.content;
       if (text.length > MAX_LEN) return res.status(413).json({ error: 'Note is too long' });
 
+      if (typeof newPassword === 'string' && newPassword.length > 1024) return res.status(400).json({ error: 'That password is too long' });
+
       // newPassword: undefined = keep, '' = remove, string = set
       let hash = row.password_hash;
       if (typeof newPassword === 'string') hash = newPassword ? hashPassword(newPassword) : null;
@@ -71,7 +73,10 @@ export default async function handler(req, res) {
         if (snapshot || !last || now - Number(last.created_at) > 5 * 60_000) {
           await sql`INSERT INTO note_versions (slug, content, created_at) VALUES (${slug}, ${row.content}, ${now})`;
           await sql`DELETE FROM note_versions WHERE slug = ${slug} AND id NOT IN (
-            SELECT id FROM note_versions WHERE slug = ${slug} ORDER BY created_at DESC LIMIT 50)`;
+            SELECT id FROM (
+              SELECT id, row_number() OVER w AS n, sum(length(content)) OVER w AS total
+              FROM note_versions WHERE slug = ${slug} WINDOW w AS (ORDER BY created_at DESC, id DESC)
+            ) v WHERE n <= 50 AND total <= ${MAX_HISTORY})`;
         }
       }
       const [saved] = await sql`

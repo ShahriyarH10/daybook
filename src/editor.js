@@ -31,6 +31,16 @@ const SafeHighlight = Highlight.extend({
     return { color: { ...color, parseHTML: el => { const c = (color.parseHTML(el) || '').trim(); return COLOR.test(c) ? c : null; } } };
   }
 });
+// Colour, font and size are written back into a style attribute, so only plain values may pass.
+// var() in particular can carry quoted text that turns into extra styles.
+const FONT = /^[\w\s,'"-]{1,200}$/, SIZE = /^(\d{1,3}(\.\d+)?(px|pt|em|rem|%)|[a-z-]{3,10})$/i;
+const only = (re, value) => { const v = (value || '').trim(); return re.test(v) ? v : null; };
+const safeStyle = (Base, name, re) => Base.extend({
+  addGlobalAttributes() {
+    return this.parent().map(g => ({ ...g, attributes: { ...g.attributes, [name]: { ...g.attributes[name], parseHTML: el => only(re, el.style[name]) } } }));
+  }
+});
+const SafeColor = safeStyle(Color, 'color', COLOR), SafeFontFamily = safeStyle(FontFamily, 'fontFamily', FONT);
 const SafeLink = Link.extend({
   addAttributes() { const { class: _, ...rest } = this.parent(); return rest; }
 });
@@ -44,7 +54,7 @@ const FontSize = Extension.create({
       attributes: {
         fontSize: {
           default: null,
-          parseHTML: el => el.style.fontSize || null,
+          parseHTML: el => only(SIZE, el.style.fontSize),
           renderHTML: a => (a.fontSize ? { style: `font-size:${a.fontSize}` } : {})
         }
       }
@@ -63,7 +73,7 @@ export function createEditor({ element, content, placeholder, editable = true, o
     element, content, editable, editorProps,
     extensions: [
       StarterKit.configure({ heading: { levels: [1, 2, 3, 4] } }),
-      Underline, Subscript, Superscript, TextStyle, Color, FontFamily, FontSize,
+      Underline, Subscript, Superscript, TextStyle, SafeColor, SafeFontFamily, FontSize,
       SafeHighlight.configure({ multicolor: true }),
       SafeLink.configure({ openOnClick: !editable, autolink: true, HTMLAttributes: { rel: 'noopener noreferrer', target: '_blank' } }),
       Image.configure({ allowBase64: true }),
