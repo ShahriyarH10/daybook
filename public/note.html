@@ -180,6 +180,12 @@ body.readonly .toolbar,body.readonly #b-share,body.readonly #b-new,body.readonly
   .status.err{position:absolute;left:12px;right:12px;bottom:8px;overflow:hidden;text-overflow:ellipsis}
   .page{width:auto;max-width:none;margin:0;border-radius:0;box-shadow:none;padding:24px 20px;min-height:100%}
   .ProseMirror{min-height:60vh}
+  /* table tools take their own row instead of floating over the text */
+  .tablebar{top:0;width:auto;max-width:none;margin:0;border-width:0 0 1px;border-radius:0;box-shadow:none;scrollbar-width:none}
+  .tablebar::-webkit-scrollbar{display:none}
+  footer{gap:8px;padding:6px 12px}footer .grow{display:none}
+  #count,#cursor{flex-shrink:0}
+  #updated{margin-left:auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
   .find{left:12px;right:12px;flex-wrap:wrap}
 }
 @media print{
@@ -349,7 +355,7 @@ let password = sessionStorage.getItem('pw:' + slug) || '';
 function setStatus(t, err) { statusEl.textContent = t; statusEl.classList.toggle('err', !!err); }
 function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('show'), 2000); }
 const fmtWhen = t => new Date(t).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
-function updatedLabel() { $('updated').textContent = note && note.updated ? 'Last edit ' + fmtWhen(note.updated) : ''; }
+function updatedLabel() { $('updated').innerHTML = note && note.updated ? '<span class="hide-sm">Last edit </span>' + escapeHtml(fmtWhen(note.updated)) : ''; }
 const escapeHtml = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 // older notes were plain text or markdown: convert them to document HTML once
@@ -493,7 +499,7 @@ function refreshToolbar() {
 // ── word count, outline ──
 function refreshInfo() {
   const text = editor.getText(), words = (text.match(/\S+/g) || []).length, chars = text.length;
-  $('count').textContent = `${words.toLocaleString()} word${words === 1 ? '' : 's'} · ${chars.toLocaleString()} characters` + (words > 60 ? ` · ${Math.max(1, Math.round(words / 230))} min read` : '');
+  $('count').innerHTML = `${words.toLocaleString()} word${words === 1 ? '' : 's'}<span class="hide-sm"> · ${chars.toLocaleString()} characters</span>` + (words > 60 ? ` · ${Math.max(1, Math.round(words / 230))} min read` : '');
   const items = [];
   editor.state.doc.descendants((node, pos) => { if (node.type.name === 'heading' && node.textContent.trim()) items.push({ level: node.attrs.level, text: node.textContent, pos }); return node.type.name !== 'heading'; });
   const ol = $('ol-list'); ol.innerHTML = '';
