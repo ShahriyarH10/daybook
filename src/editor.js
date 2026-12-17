@@ -20,6 +20,7 @@ import CharacterCount from '@tiptap/extension-character-count';
 import Typography from '@tiptap/extension-typography';
 import Subscript from '@tiptap/extension-subscript';
 import Superscript from '@tiptap/extension-superscript';
+import { marked } from 'marked';
 
 // font-size as a textStyle attribute, e.g. setFontSize('18px')
 const FontSize = Extension.create({
@@ -61,4 +62,11 @@ export function createEditor({ element, content, placeholder, editable = true, o
     ],
     onUpdate, onSelectionUpdate, onTransaction: onSelectionUpdate
   });
+}
+
+// Older notes were plain text or Markdown. The result still goes through the editor, which drops anything unsafe.
+export function markdownToHtml(text) {
+  return marked.parse(text, { gfm: true, breaks: true })
+    .replace(/<li><input (checked="" )?disabled="" type="checkbox">\s*/g, (m, c) => `<li data-type="taskItem" data-checked="${!!c}">`)
+    .replace(/<ul>(\s*<li data-type="taskItem")/g, '<ul data-type="taskList">$1');
 }

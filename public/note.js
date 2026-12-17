@@ -1,0 +1,604 @@
+import { createEditor, markdownToHtml } from '/vendor/editor.js';
+
+const $ = id => document.getElementById(id);
+const statusEl = $('status');
+const SLUG_RE = /^[a-z0-9][a-z0-9_-]{0,63}$/;
+const randomSlug = () => Math.random().toString(36).slice(2, 9);
+const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
+
+const [, kind, key] = location.pathname.split('/');
+const BASE = kind === 'notes' ? '/notes/' : '/n/';
+if (kind !== 's' && (!key || !SLUG_RE.test(key.toLowerCase()))) location.replace(BASE + randomSlug());
+const readOnly = kind === 's';
+const slug = readOnly ? null : (key || '').toLowerCase();
+if (readOnly) document.body.classList.add('readonly');
+
+let note = null, lastSaved = '', saveTimer = null, saving = false, dirty = false, viewing = null, current = '', lastKey = 0;
+let password = sessionStorage.getItem('pw:' + slug) || '';
+
+// ── helpers ──
+function setStatus(t, err) { statusEl.textContent = t; statusEl.classList.toggle('err', !!err); }
+function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('show'), 2000); }
+const fmtWhen = t => new Date(t).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+function updatedLabel() { $('updated').innerHTML = note && note.updated ? '<span class="hide-sm">Last edit </span>' + escapeHtml(fmtWhen(note.updated)) : ''; }
+const escapeHtml = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+// older notes were plain text or markdown: convert them to document HTML once
+function toHtml(content) {
+  if (!content) return '';
+  if (/^\s*</.test(content)) return content;
+  return markdownToHtml(content);
+}
+
+// ── dialog (never native prompt/alert) ──
+function ask({ title, text = '', placeholder = '', type = 'password', value = '', ok = 'OK', cancel = true, cancelLabel = 'Cancel', body = '', validate }) {
+  return new Promise(resolve => {
+    $('dlg-title').textContent = title; $('dlg-text').textContent = text; $('dlg-text').hidden = !text;
+    $('dlg-body').innerHTML = body;
+    const input = $('dlg-input'); input.type = type === 'none' ? 'text' : type; input.value = value; input.placeholder = placeholder;
+    input.hidden = type === 'none'; $('dlg-ok').textContent = ok; $('dlg-cancel').hidden = !cancel; $('dlg-cancel').textContent = cancelLabel; $('dlg-err').textContent = '';
+    $('dlg').classList.add('open'); input.hidden ? $('dlg-ok').focus() : (input.focus(), input.select());
+    const done = v => { $('dlg').classList.remove('open'); $('dlg-form').onsubmit = $('dlg-cancel').onclick = null; resolve(v); };
+    $('dlg-form').onsubmit = async e => {
+      e.preventDefault();
+      const err = validate ? await validate(input.value) : '';
+      if (err) { $('dlg-err').textContent = err; return; }
+      done(input.value);
+    };
+    $('dlg-cancel').onclick = () => done(null);
+  });
+}
+const dialogOpen = () => $('dlg').classList.contains('open');
+
+// ── recent documents (this browser only) ──
+const recentList = () => JSON.parse(localStorage.getItem('recent-notes') || '[]');
+function remember(s) { localStorage.setItem('recent-notes', JSON.stringify([s, ...recentList().filter(x => x !== s)].slice(0, 8))); }
+function renderRecent() {
+  const list = recentList().filter(x => x !== slug);
+  $('recent-wrap').hidden = !list.length || readOnly; $('recent').innerHTML = '';
+  list.forEach(s => { const a = document.createElement('a'); a.className = 'it'; a.href = BASE + s; a.textContent = s; $('recent').appendChild(a); });
+}
+
+// ── API ──
+async function api(method, body, query = '') {
+  const r = await fetch('/api/notes/' + encodeURIComponent(slug) + query, {
+    method, headers: { 'Content-Type': 'application/json', 'x-note-password': password }, body: body ? JSON.stringify(body) : undefined
+  });
+  if (r.status === 204) return null;
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error(data.error || r.statusText); e.status = r.status; e.locked = data.locked; e.data = data; throw e; }
+  return data;
+}
+
+// ── images: shrink before embedding so documents stay small ──
+function readImage(file) {
+  return new Promise((resolve, reject) => {
+    if (!file || !file.type.startsWith('image/')) return reject(new Error('Not an image'));
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      const k = Math.min(1, 1600 / Math.max(img.width, img.height));
+      if (k === 1 && file.size < 300_000) { URL.revokeObjectURL(url); const fr = new FileReader(); fr.onload = () => resolve(fr.result); fr.onerror = reject; fr.readAsDataURL(file); return; }
+      const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+      resolve(c.toDataURL(file.type === 'image/png' && file.size < 1_000_000 ? 'image/png' : 'image/jpeg', 0.85));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Unreadable image')); };
+    img.src = url;
+  });
+}
+async function insertImages(files, pos) {
+  for (const f of files) {
+    try {
+      const src = await readImage(f);
+      const node = { type: 'image', attrs: { src, alt: f.name } };
+      (pos != null ? editor.chain().focus().insertContentAt(pos, node) : editor.chain().focus().insertContent(node)).run();
+    } catch { toast('Could not add that image'); }
+  }
+}
+
+// ── editor ──
+const editor = createEditor({
+  element: $('page'),
+  content: '',
+  editable: !readOnly,
+  placeholder: 'Start writing. Type # for a heading, - for a list, [ ] for a checklist',
+  editorProps: {
+    attributes: { spellcheck: 'true', 'aria-label': 'Document' },
+    handlePaste(view, e) {
+      const files = [...(e.clipboardData?.files || [])].filter(f => f.type.startsWith('image/'));
+      if (!files.length) return false;
+      e.preventDefault(); insertImages(files); return true;
+    },
+    handleDrop(view, e) {
+      const files = [...(e.dataTransfer?.files || [])].filter(f => f.type.startsWith('image/'));
+      if (!files.length) return false;
+      e.preventDefault();
+      const at = view.posAtCoords({ left: e.clientX, top: e.clientY });
+      insertImages(files, at ? at.pos : null); return true;
+    }
+  },
+  onUpdate: () => {
+    refreshInfo();
+    if (viewing || readOnly || loadingDoc) return;
+    if (findOpen()) search(true);
+    setStatus('Editing…'); clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => { saveTimer = null; save(); }, 800);
+  },
+  onSelectionUpdate: () => refreshToolbar()
+});
+let loadingDoc = false;
+const html = () => editor.getHTML();
+const isEmptyDoc = () => editor.isEmpty;
+// replace content without treating it as an edit
+function setDoc(h) { loadingDoc = true; editor.commands.setContent(h || '', false); loadingDoc = false; refreshInfo(); refreshToolbar(); }
+
+// ── toolbar state ──
+const tb = cmd => document.querySelector(`.tb[data-cmd="${cmd}"]`);
+function refreshToolbar() {
+  if (readOnly) return;
+  const a = (n, o) => editor.isActive(n, o);
+  const on = { bold: a('bold'), italic: a('italic'), underline: a('underline'), strike: a('strike'), link: a('link'),
+    left: a({ textAlign: 'left' }), center: a({ textAlign: 'center' }), right: a({ textAlign: 'right' }), justify: a({ textAlign: 'justify' }),
+    task: a('taskList'), bullet: a('bulletList'), ordered: a('orderedList'), quote: a('blockquote'), code: a('codeBlock'), sup: a('superscript'), sub: a('subscript') };
+  for (const k in on) tb(k)?.classList.toggle('on', on[k]);
+  tb('undo').disabled = !editor.can().undo(); tb('redo').disabled = !editor.can().redo();
+  const lvl = [1, 2, 3, 4].find(l => a('heading', { level: l }));
+  $('t-style').value = lvl ? 'h' + lvl : 'p';
+  const ts = editor.getAttributes('textStyle');
+  $('t-font').value = [...$('t-font').options].some(o => o.value === (ts.fontFamily || '')) ? (ts.fontFamily || '') : '';
+  if (document.activeElement !== $('t-size')) $('t-size').value = ts.fontSize ? parseInt(ts.fontSize) : ({ 1: 32, 2: 24, 3: 19, 4: 16 }[lvl] || 16);
+  $('sw-color').style.background = ts.color || 'var(--ink)';
+  $('tablebar').classList.toggle('open', a('table'));
+  const inList = a('listItem') || a('taskItem');
+  tb('indent').disabled = !inList; tb('outdent').disabled = !inList;
+  updateCursor();
+}
+
+// ── word count, outline ──
+function refreshInfo() {
+  const text = editor.getText(), words = (text.match(/\S+/g) || []).length, chars = text.length;
+  $('count').innerHTML = `${words.toLocaleString()} word${words === 1 ? '' : 's'}<span class="hide-sm"> · ${chars.toLocaleString()} characters</span>` + (words > 60 ? ` · ${Math.max(1, Math.round(words / 230))} min read` : '');
+  const items = [];
+  editor.state.doc.descendants((node, pos) => { if (node.type.name === 'heading' && node.textContent.trim()) items.push({ level: node.attrs.level, text: node.textContent, pos }); return node.type.name !== 'heading'; });
+  const ol = $('ol-list'); ol.innerHTML = '';
+  if (!items.length) { ol.innerHTML = '<div class="empty">Headings you add appear here</div>'; return; }
+  items.forEach(it => {
+    const a = document.createElement('a'); a.className = 'h' + it.level; a.textContent = it.text;
+    a.onclick = () => editor.chain().focus().setTextSelection(it.pos + 1).scrollIntoView().run();
+    ol.appendChild(a);
+  });
+}
+function updateCursor() {
+  if (readOnly) return;
+  const { from, to } = editor.state.selection;
+  const sel = to > from ? editor.state.doc.textBetween(from, to, ' ').length : 0;
+  $('cursor').textContent = sel ? `${sel.toLocaleString()} selected` : '';
+}
+
+// ── toolbar actions ──
+const SIZES = [8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 32, 36, 48, 60, 72];
+function setSize(n) {
+  n = Math.max(6, Math.min(96, Math.round(n) || 16));
+  editor.chain().focus().setFontSize(n + 'px').run(); $('t-size').value = n;
+}
+async function promptLink() {
+  const prev = editor.getAttributes('link').href || '';
+  const url = await ask({ title: prev ? 'Edit link' : 'Add link', text: prev ? 'Leave empty to remove the link' : '', type: 'url', value: prev, placeholder: 'https://example.com', ok: prev ? 'Save' : 'Add' });
+  if (url === null) return editor.commands.focus();
+  const u = url.trim();
+  if (!u) return editor.chain().focus().extendMarkRange('link').unsetLink().run();
+  const href = /^(https?:|mailto:|tel:|\/|#)/i.test(u) ? u : 'https://' + u;
+  if (editor.state.selection.empty && !prev) editor.chain().focus().insertContent({ type: 'text', text: u, marks: [{ type: 'link', attrs: { href } }] }).insertContent(' ').run();
+  else editor.chain().focus().extendMarkRange('link').setLink({ href }).run();
+}
+async function insertTable() {
+  const v = await ask({ title: 'Insert table', text: 'Columns × rows', type: 'text', value: '3 x 3', ok: 'Insert',
+    validate: v => /^\s*\d{1,2}\s*[x×*,\s]\s*\d{1,2}\s*$/i.test(v) ? '' : 'Use a size like 3 x 4' });
+  if (v === null) return editor.commands.focus();
+  const [cols, rows] = v.match(/\d+/g).map(Number);
+  editor.chain().focus().insertTable({ rows: Math.max(1, Math.min(rows, 50)), cols: Math.max(1, Math.min(cols, 12)), withHeaderRow: rows > 1 }).run();
+}
+const actions = {
+  undo: c => c.undo(), redo: c => c.redo(), print: () => window.print(),
+  bold: c => c.toggleBold(), italic: c => c.toggleItalic(), underline: c => c.toggleUnderline(), strike: c => c.toggleStrike(),
+  sup: c => c.toggleSuperscript(), sub: c => c.toggleSubscript(),
+  left: c => c.setTextAlign('left'), center: c => c.setTextAlign('center'), right: c => c.setTextAlign('right'), justify: c => c.setTextAlign('justify'),
+  task: c => c.toggleTaskList(), bullet: c => c.toggleBulletList(), ordered: c => c.toggleOrderedList(),
+  indent: c => c.sinkListItem(editor.isActive('taskItem') ? 'taskItem' : 'listItem'),
+  outdent: c => c.liftListItem(editor.isActive('taskItem') ? 'taskItem' : 'listItem'),
+  quote: c => c.toggleBlockquote(), code: c => c.toggleCodeBlock(), hr: c => c.setHorizontalRule(),
+  clear: c => c.unsetAllMarks().clearNodes().unsetTextAlign(),
+  sizeUp: () => setSize(SIZES.find(s => s > Number($('t-size').value)) || 96),
+  sizeDown: () => setSize([...SIZES].reverse().find(s => s < Number($('t-size').value)) || 6),
+  link: () => promptLink(), image: () => $('file').click(), table: () => insertTable(),
+  rowBefore: c => c.addRowBefore(), rowAfter: c => c.addRowAfter(), colBefore: c => c.addColumnBefore(), colAfter: c => c.addColumnAfter(),
+  delRow: c => c.deleteRow(), delCol: c => c.deleteColumn(), delTable: c => c.deleteTable(),
+  merge: c => c.mergeCells(), split: c => c.splitCell(), headerRow: c => c.toggleHeaderRow()
+};
+document.addEventListener('mousedown', e => { if (e.target.closest('.tb')) e.preventDefault(); });   // keep the text selection
+document.addEventListener('click', e => {
+  const b = e.target.closest('.tb[data-cmd]'); if (!b || b.disabled) return;
+  const r = actions[b.dataset.cmd](editor.chain().focus());
+  if (r && typeof r.run === 'function') r.run();
+  refreshToolbar();
+});
+$('t-style').onchange = e => {
+  const v = e.target.value, c = editor.chain().focus();
+  (v === 'p' ? c.setParagraph() : c.setHeading({ level: Number(v[1]) })).run();
+};
+$('t-font').onchange = e => { const v = e.target.value; (v ? editor.chain().focus().setFontFamily(v) : editor.chain().focus().unsetFontFamily()).run(); };
+$('t-size').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); setSize(Number(e.target.value)); } };
+$('t-size').onchange = e => setSize(Number(e.target.value));
+$('file').onchange = e => { insertImages([...e.target.files]); e.target.value = ''; };
+
+// ── popovers ──
+const COLORS = ['#24211C', '#5E5850', '#8E877C', '#BDB6AA', '#DED8CE', '#FFFFFF', '#B5541F', '#E8743F',
+  '#C0392B', '#D35400', '#B7950B', '#1E8449', '#117A65', '#1F618D', '#5B2C6F', '#7B241C'];
+const HL = ['#F6E27A', '#FAD7A0', '#F5B7B1', '#D7BDE2', '#AED6F1', '#A9DFBF', '#D5DBDB', '#FDEBD0',
+  '#FFF59D', '#FFCC80', '#EF9A9A', '#CE93D8', '#90CAF9', '#A5D6A7', '#E0E0E0', '#FFE0B2'];
+let palMode = 'color';
+function openPop(pop, anchor, alignRight) {
+  document.querySelectorAll('.pop.open').forEach(p => p !== pop && p.classList.remove('open'));
+  const r = anchor.getBoundingClientRect();
+  pop.classList.add('open');
+  const w = pop.offsetWidth;
+  pop.style.top = (r.bottom + 6) + 'px';
+  pop.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, alignRight ? r.right - w : r.left)) + 'px';
+}
+const closePops = () => document.querySelectorAll('.pop.open').forEach(p => p.classList.remove('open'));
+document.querySelectorAll('[data-pop]').forEach(b => b.onclick = e => {
+  e.stopPropagation(); palMode = b.dataset.pop;
+  const g = $('pal-grid'); g.innerHTML = '';
+  (palMode === 'color' ? COLORS : HL).forEach(c => {
+    const s = document.createElement('button'); s.style.background = c; s.title = c; s.setAttribute('aria-label', c);
+    s.onmousedown = ev => ev.preventDefault(); s.onclick = () => applyColor(c); g.appendChild(s);
+  });
+  openPop($('palette'), b);
+});
+function applyColor(c) {
+  if (palMode === 'color') editor.chain().focus().setColor(c).run();
+  else { editor.chain().focus().setHighlight({ color: c }).run(); $('sw-hl').style.background = c; }
+  closePops(); refreshToolbar();
+}
+$('pal-reset').onmousedown = e => e.preventDefault();
+$('pal-reset').onclick = () => { (palMode === 'color' ? editor.chain().focus().unsetColor() : editor.chain().focus().unsetHighlight()).run(); closePops(); refreshToolbar(); };
+$('pal-custom').onchange = e => applyColor(e.target.value);
+$('palette').onclick = e => e.stopPropagation();
+
+$('b-menu').onclick = e => { e.stopPropagation(); $('menu').classList.contains('open') ? closePops() : openPop($('menu'), $('b-menu'), true); };
+$('menu').onclick = e => { e.stopPropagation(); if (e.target.closest('button,a')) closePops(); };
+document.addEventListener('click', closePops);
+window.addEventListener('resize', closePops);
+const toolbarEl = $('toolbar');
+function toolbarEdges() {
+  const max = toolbarEl.scrollWidth - toolbarEl.clientWidth;
+  toolbarEl.classList.toggle('more-left', toolbarEl.scrollLeft > 1);
+  toolbarEl.classList.toggle('more-right', toolbarEl.scrollLeft < max - 1);
+}
+toolbarEl.addEventListener('scroll', toolbarEdges, { passive: true });
+new ResizeObserver(toolbarEdges).observe(toolbarEl);
+document.fonts?.ready.then(toolbarEdges);
+
+// view preferences, remembered in this browser
+function pref(name, cls, btn, def = false) {
+  const stored = localStorage.getItem(name), on = stored === null ? def : stored === '1';
+  document.body.classList.toggle(cls, cls === 'no-outline' ? !on : on); $(btn).classList.toggle('on', on);
+  $(btn).onclick = () => { localStorage.setItem(name, on ? '0' : '1'); pref(name, cls, btn, def); };
+}
+pref('doc-outline', 'no-outline', 'm-outline', true);
+pref('doc-full', 'full-width', 'm-width');
+pref('doc-dark', 'dark-page', 'm-dark');
+
+async function copy(text, msg) { try { await navigator.clipboard.writeText(text); toast(msg); } catch { ask({ title: 'Copy this link', type: 'text', value: text, cancel: false }); } }
+async function shareLink() {
+  if (!note || !note.shareId) await save();
+  if (note && note.shareId) copy(location.origin + '/s/' + note.shareId, 'Read-only link copied');
+  else toast('Write something first, then share');
+}
+$('b-share').onclick = shareLink; $('m-share').onclick = shareLink;
+$('m-link').onclick = () => copy(location.origin + BASE + slug, 'Edit link copied');
+$('b-new').onclick = () => location.href = BASE + randomSlug();
+
+// ── downloads ──
+const docTitle = () => (editor.getText().split('\n').find(l => l.trim()) || slug || 'document').trim().slice(0, 80);
+const fileBase = () => slug || 'document';
+function download(name, type, data) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([data], { type })); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+const docCss = 'body{font-family:Georgia,serif;font-size:12pt;line-height:1.6;color:#222;max-width:720px;margin:40px auto;padding:0 20px}h1,h2,h3,h4{line-height:1.25}table{border-collapse:collapse;width:100%}td,th{border:1px solid #bbb;padding:6px 8px;vertical-align:top}th{background:#f2f0ec}img{max-width:100%}pre{background:#f3f1ed;padding:10px;white-space:pre-wrap}blockquote{border-left:3px solid #ccc;margin-left:0;padding-left:14px;color:#555}ul[data-type=taskList]{list-style:none;padding-left:0}ul[data-type=taskList] li{display:flex;gap:6px}';
+const exportHtml = () => html().replace(/<label[^>]*>\s*<input([^>]*)>\s*<span><\/span>\s*<\/label>/g, (m, attrs) => /checked/.test(attrs) ? '☑ ' : '☐ ');
+$('m-html').onclick = () => download(fileBase() + '.html', 'text/html',
+  `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${escapeHtml(docTitle())}</title><style>${docCss}</style></head><body>${exportHtml()}</body></html>`);
+$('m-word').onclick = () => download(fileBase() + '.doc', 'application/msword',
+  `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>${escapeHtml(docTitle())}</title><style>${docCss}</style></head><body>${exportHtml()}</body></html>`);
+$('m-txt').onclick = () => download(fileBase() + '.txt', 'text/plain', editor.getText({ blockSeparator: '\n\n' }));
+$('m-pdf').onclick = () => setTimeout(() => window.print(), 50);
+$('m-md').onclick = () => download(fileBase() + '.md', 'text/markdown', toMarkdown(editor.getJSON()));
+
+// editor JSON → markdown, covering the node types this editor makes
+function toMarkdown(doc) {
+  const img = a => `![${a.alt || ''}](${a.src.startsWith('data:') ? 'embedded-image' : a.src})`;
+  const inline = n => (n.content || []).map(t => {
+    if (t.type === 'hardBreak') return '  \n';
+    if (t.type === 'image') return img(t.attrs);
+    let s = t.text || '';
+    for (const m of t.marks || []) {
+      if (m.type === 'bold') s = `**${s}**`; else if (m.type === 'italic') s = `*${s}*`; else if (m.type === 'strike') s = `~~${s}~~`;
+      else if (m.type === 'code') s = '`' + s + '`'; else if (m.type === 'link') s = `[${s}](${m.attrs.href})`;
+    }
+    return s;
+  }).join('');
+  const block = (n, ind = '') => {
+    switch (n.type) {
+      case 'heading': return '#'.repeat(n.attrs.level) + ' ' + inline(n);
+      case 'paragraph': return ind + inline(n);
+      case 'blockquote': return (n.content || []).map(c => block(c)).join('\n\n').split('\n').map(l => '> ' + l).join('\n');
+      case 'codeBlock': return '```' + (n.attrs.language || '') + '\n' + (n.content || []).map(t => t.text).join('') + '\n```';
+      case 'horizontalRule': return '---';
+      case 'image': return img(n.attrs);
+      case 'bulletList': case 'orderedList': case 'taskList':
+        return (n.content || []).map((li, i) => {
+          const mark = n.type === 'orderedList' ? `${(n.attrs.start || 1) + i}.` : n.type === 'taskList' ? `- [${li.attrs.checked ? 'x' : ' '}]` : '-';
+          const [first, ...rest] = li.content || [];
+          return ind + mark + ' ' + (first ? block(first).trim() : '') + rest.map(c => '\n' + block(c, ind + '  ')).join('');
+        }).join('\n');
+      case 'table': {
+        const rows = (n.content || []).map(r => '| ' + (r.content || []).map(c => (c.content || []).map(inline).join(' ').replace(/\|/g, '\\|')).join(' | ') + ' |');
+        if (rows.length) rows.splice(1, 0, '|' + ' --- |'.repeat((n.content[0].content || []).length));
+        return rows.join('\n');
+      }
+      default: return inline(n);
+    }
+  };
+  return (doc.content || []).map(n => block(n)).join('\n\n') + '\n';
+}
+
+// ── keyboard shortcuts help ──
+const M = isMac ? '⌘' : 'Ctrl+', ALT = isMac ? '⌥' : 'Alt+', SH = isMac ? '⇧' : 'Shift+';
+const KEYS = [['Bold', M + 'B'], ['Italic', M + 'I'], ['Underline', M + 'U'], ['Strikethrough', M + SH + 'S'], ['Link', M + 'K'],
+  ['Title, headings 1–3', M + ALT + '1–4'], ['Normal text', M + ALT + '0'], ['Bulleted list', M + SH + '8'], ['Numbered list', M + SH + '7'], ['Checklist', M + SH + '9'],
+  ['Quote', M + SH + 'B'], ['Code block', M + ALT + 'C'], ['Align left, center, right', M + SH + 'L / E / R'], ['Clear formatting', M + '\\'],
+  ['Find and replace', M + 'H'], ['Save now', M + 'S'], ['Print', M + 'P'], ['Undo, redo', M + 'Z, ' + M + SH + 'Z'],
+  ['Heading while typing', '# then space'], ['List while typing', '- or 1. then space'], ['Checklist while typing', '[ ] then space'], ['Quote while typing', '> then space'], ['Line', '--- then Enter']];
+function showKeys() {
+  ask({ title: 'Keyboard shortcuts', type: 'none', ok: 'Done', cancel: false,
+    body: '<div class="keys">' + KEYS.map(([a, b]) => `<span>${escapeHtml(a)}</span><kbd>${escapeHtml(b)}</kbd>`).join('') + '</div>' });
+}
+$('m-keys').onclick = showKeys;
+
+// ── find and replace ──
+let hits = [], hit = -1;
+const findOpen = () => $('find').classList.contains('open');
+function openFind() {
+  if (readOnly || viewing) return;
+  $('find').classList.add('open');
+  const { from, to } = editor.state.selection;
+  const sel = editor.state.doc.textBetween(from, to, ' ');
+  if (sel && sel.length < 80) $('f-q').value = sel;
+  $('f-q').focus(); $('f-q').select(); search();
+}
+function closeFind() { if (!findOpen()) return; $('find').classList.remove('open'); editor.commands.focus(); }
+function search(keep) {
+  const q = $('f-q').value.toLowerCase(); hits = [];
+  if (q) editor.state.doc.descendants((node, pos) => {
+    if (!node.isText) return;
+    const t = node.text.toLowerCase();
+    for (let i = t.indexOf(q); i !== -1; i = t.indexOf(q, i + q.length)) hits.push({ from: pos + i, to: pos + i + q.length });
+  });
+  if (!keep) { const at = editor.state.selection.from; hit = hits.findIndex(h => h.from >= at); }
+  if (hit < 0 || hit >= hits.length) hit = hits.length ? 0 : -1;
+  $('f-n').textContent = q ? (hits.length ? `${hit + 1} of ${hits.length}` : 'No results') : '';
+}
+function go(d) {
+  if (!hits.length) return;
+  hit = (hit + d + hits.length) % hits.length;
+  editor.chain().setTextSelection(hits[hit]).scrollIntoView().run();
+  $('f-n').textContent = `${hit + 1} of ${hits.length}`;
+}
+$('f-q').oninput = () => { search(); if (hits.length) go(0); };
+$('f-q').onkeydown = $('f-r').onkeydown = e => {
+  if (e.key === 'Enter') { e.preventDefault(); e.target.id === 'f-r' ? $('f-one').click() : go(e.shiftKey ? -1 : 1); }
+};
+$('f-next').onclick = () => go(1); $('f-prev').onclick = () => go(-1); $('f-x').onclick = closeFind;
+$('f-one').onclick = () => {
+  if (!hits.length) return;
+  const h = hits[hit], r = $('f-r').value, tr = editor.state.tr;
+  r ? tr.insertText(r, h.from, h.to) : tr.delete(h.from, h.to);
+  editor.view.dispatch(tr);
+  search(true); if (hits.length) { hit = Math.min(hit, hits.length) - 1; go(1); }
+};
+$('f-all').onclick = () => {
+  if (!hits.length) return;
+  const r = $('f-r').value, n = hits.length, tr = editor.state.tr;
+  [...hits].reverse().forEach(h => r ? tr.insertText(r, h.from, h.to) : tr.delete(h.from, h.to));
+  editor.view.dispatch(tr); search(); toast(`Replaced ${n}`);
+};
+
+// ── load / save ──
+async function load() {
+  if (readOnly) {
+    document.title = 'Shared document · Daybook';
+    $('slug').replaceWith(Object.assign(document.createElement('span'), { textContent: 'Shared document · view only', style: 'font-size:15px;color:var(--ink)' }));
+    document.querySelectorAll('#m-share,#m-link,#m-pw,#m-hist,#m-find').forEach(b => b.hidden = true);
+    const r = await fetch('/api/shared/' + encodeURIComponent(key));
+    if (!r.ok) setDoc('<p>This document does not exist or was deleted.</p>');
+    else { note = await r.json(); setDoc(await toHtml(note.content)); updatedLabel(); document.title = docTitle() + ' · Daybook'; }
+    return;
+  }
+  $('slug').value = slug; $('base').textContent = BASE;
+  try {
+    note = await api('GET');
+  } catch (e) {
+    if (!e.locked) {
+      setStatus('Offline. Showing this browser’s copy', true);
+      setDoc(await toHtml(localStorage.getItem('note:' + slug) || '')); lastSaved = html(); return;
+    }
+    $('loading').classList.add('gone');
+    await ask({ title: 'This document is locked', text: 'Enter the password to open ' + BASE + slug, ok: 'Open', cancel: false,
+      validate: async v => { password = v; try { note = await api('GET'); return ''; } catch { return 'Wrong password'; } } });
+    sessionStorage.setItem('pw:' + slug, password);
+  }
+  setDoc(await toHtml(note.content));
+  lastSaved = html();
+  updatedLabel();
+  document.title = (note.content ? docTitle() : slug) + ' · Daybook';
+  $('m-pw').querySelector('span').textContent = note.hasPassword ? 'Change or remove password' : 'Set password';
+  if (note.updated) remember(slug);
+  renderRecent();
+}
+
+async function save(extra = {}) {
+  if (readOnly || viewing) return;
+  clearTimeout(saveTimer); saveTimer = null;
+  if (saving) { dirty = true; return; }
+  saving = true; dirty = false; setStatus('Saving…');
+  const snapshotHtml = html(), content = isEmptyDoc() ? '' : snapshotHtml;
+  try { localStorage.setItem('note:' + slug, content); } catch {}
+  try {
+    note = await api('PUT', { content, baseUpdated: note ? note.updated : 0, ...extra });
+    lastSaved = snapshotHtml;
+    setStatus(html() === snapshotHtml ? 'Saved' : 'Editing…'); updatedLabel(); remember(slug); renderRecent();
+    document.title = docTitle() + ' · Daybook';
+  } catch (e) {
+    if (e.status === 409 && e.data && e.data.note) { saving = false; return resolveConflict(e.data.note, extra); }
+    setStatus(e.locked ? 'Locked. Reload to unlock' : e.status === 413 ? 'Too large to save. Remove some images' : 'Offline. Kept in this browser', true);
+  } finally {
+    saving = false;
+    if (dirty || (html() !== lastSaved && !saveTimer && !viewing)) save();
+  }
+}
+
+async function resolveConflict(theirs, extra) {
+  setStatus('Changed elsewhere', true);
+  const keep = await ask({ title: 'This document changed somewhere else',
+    text: 'It was saved from another tab or device at ' + new Date(theirs.updated).toLocaleTimeString([], { timeStyle: 'short' }) +
+      '. Keep your version, or load theirs? Whichever you don’t keep stays in version history',
+    type: 'none', ok: 'Keep mine', cancelLabel: 'Load theirs' });
+  if (keep !== null) return save({ ...extra, force: true, snapshot: true });
+  try { localStorage.setItem('note-discarded:' + slug, html()); } catch {}
+  note = theirs; setDoc(await toHtml(theirs.content)); lastSaved = html(); updatedLabel(); setStatus('Loaded latest');
+}
+
+// live refresh: pick up edits made elsewhere while this tab is idle
+setInterval(async () => {
+  if (readOnly || !note || document.hidden || saving || saveTimer || viewing || dialogOpen() || html() !== lastSaved || Date.now() - lastKey < 5000) return;
+  try {
+    const fresh = await api('GET', null, '?since=' + (note.updated || 0));
+    if (!fresh || fresh.updated <= note.updated || html() !== lastSaved) return;
+    const { from, to } = editor.state.selection;
+    note = fresh; setDoc(await toHtml(fresh.content)); lastSaved = html();
+    const max = editor.state.doc.content.size - 1;
+    try { editor.commands.setTextSelection({ from: Math.min(from, max), to: Math.min(to, max) }); } catch {}
+    updatedLabel(); toast('Updated from another device');
+  } catch {}
+}, 15000);
+
+window.addEventListener('beforeunload', e => { if (!readOnly && !viewing && (saveTimer || saving || html() !== lastSaved)) { save(); e.preventDefault(); } });
+
+// ── password, delete, address ──
+$('m-pw').onclick = async () => {
+  const has = note && note.hasPassword;
+  const v = await ask({ title: has ? 'Change password' : 'Set a password',
+    text: has ? 'Enter a new password, or leave it empty to remove it' : 'Anyone opening the edit link will need it. Read-only links keep working',
+    ok: 'Save', placeholder: 'Password' });
+  if (v === null) return;
+  await save({ newPassword: v });
+  password = v; v ? sessionStorage.setItem('pw:' + slug, v) : sessionStorage.removeItem('pw:' + slug);
+  $('m-pw').querySelector('span').textContent = v ? 'Change or remove password' : 'Set password';
+  toast(v ? 'Password set' : 'Password removed');
+};
+$('m-del').onclick = async () => {
+  const ok = await ask({ title: 'Delete this document?', text: BASE + slug + ', its history and its read-only link will stop working. This can’t be undone', type: 'none', ok: 'Delete' });
+  if (ok === null) return;
+  clearTimeout(saveTimer); saveTimer = null;
+  try { await api('DELETE'); } catch { toast('Could not delete'); return; }
+  localStorage.removeItem('note:' + slug); lastSaved = html();
+  localStorage.setItem('recent-notes', JSON.stringify(recentList().filter(x => x !== slug)));
+  location.href = BASE + randomSlug();
+};
+$('slug').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); if (e.key === 'Escape') { e.target.value = slug; e.target.blur(); } });
+$('slug').addEventListener('change', async e => {
+  const s = e.target.value.trim().toLowerCase().replace(/\s+/g, '-');
+  if (!SLUG_RE.test(s)) { e.target.value = slug; toast('Use letters, numbers, - and _'); return; }
+  if (s === slug) return;
+  const copyIt = isEmptyDoc() ? null : await ask({ title: 'Go to ' + BASE + s, text: 'Copy this document to the new address, or just open whatever is there?', type: 'none', ok: 'Copy it there', cancelLabel: 'Just open' });
+  if (copyIt !== null) {
+    await save();
+    try {
+      const r = await fetch('/api/notes/' + s, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content: html(), baseUpdated: 0 }) });
+      if (r.status === 409 || r.status === 401) { e.target.value = slug; return toast(BASE + s + ' already has a document'); }
+      if (!r.ok) throw new Error();
+    } catch { e.target.value = slug; return toast('Could not copy'); }
+  }
+  location.href = BASE + s;
+});
+
+// ── version history ──
+async function openHistory() {
+  if (saveTimer || html() !== lastSaved) await save();
+  closeFind();
+  current = html(); viewing = null; $('h-restore').disabled = true;
+  $('drawer').classList.add('open'); $('h-list').innerHTML = '<div class="empty">Loading…</div>';
+  let list = [];
+  try { list = await api('GET', null, '?history=1'); } catch { $('h-list').innerHTML = '<div class="empty">Could not load history</div>'; return; }
+  $('h-list').innerHTML = '';
+  const cur = document.createElement('button'); cur.className = 'ver cur';
+  cur.innerHTML = '<b>Current version</b><span></span>'; cur.querySelector('span').textContent = note && note.updated ? fmtWhen(note.updated) : '';
+  cur.onclick = () => showVersion(null, cur); $('h-list').appendChild(cur);
+  if (!list.length) { const d = document.createElement('div'); d.className = 'empty'; d.textContent = 'No earlier versions yet. A snapshot is kept every few minutes while you edit'; $('h-list').appendChild(d); }
+  list.forEach(v => {
+    const b = document.createElement('button'); b.className = 'ver'; b.innerHTML = '<b></b><span></span>';
+    b.querySelector('b').textContent = fmtWhen(v.created);
+    const tmp = document.createElement('template'); tmp.innerHTML = v.preview || '';
+    b.querySelector('span').textContent = tmp.content.textContent.replace(/\s+/g, ' ').trim() || 'Empty';
+    b.onclick = () => showVersion(v.id, b); $('h-list').appendChild(b);
+  });
+}
+async function showVersion(id, el) {
+  document.querySelectorAll('.ver').forEach(x => x.classList.toggle('cur', x === el));
+  if (!id) viewing = null;
+  else { try { viewing = await api('GET', null, '?version=' + id); } catch { toast('Could not load that version'); return; } }
+  editor.setEditable(!viewing);
+  setDoc(viewing ? await toHtml(viewing.content) : current);
+  document.body.classList.toggle('viewing', !!viewing);
+  $('h-restore').disabled = !viewing;
+}
+function closeHistory() {
+  if (!$('drawer').classList.contains('open')) return;
+  if (viewing) { viewing = null; editor.setEditable(true); setDoc(current); document.body.classList.remove('viewing'); }
+  $('drawer').classList.remove('open');
+}
+$('m-hist').onclick = openHistory;
+$('h-x').onclick = $('h-cancel').onclick = closeHistory;
+$('h-restore').onclick = async () => {
+  if (!viewing) return;
+  const when = viewing.created;
+  viewing = null; editor.setEditable(true); document.body.classList.remove('viewing'); $('drawer').classList.remove('open');
+  await save({ snapshot: true });
+  toast('Restored version from ' + fmtWhen(when));
+};
+$('m-find').onclick = openFind;
+
+// ── global shortcuts ──
+document.addEventListener('keydown', e => {
+  lastKey = Date.now();
+  if (dialogOpen()) return;
+  const m = e.metaKey || e.ctrlKey, k = e.key.toLowerCase();
+  if (m && k === 's') { e.preventDefault(); save(); }
+  else if (m && k === 'k' && !readOnly && !viewing) { e.preventDefault(); promptLink(); }
+  else if (m && k === 'h' && !readOnly) { e.preventDefault(); openFind(); }
+  else if (m && k === '/') { e.preventDefault(); showKeys(); }
+  else if (m && k === '\\' && !readOnly && !viewing) { e.preventDefault(); actions.clear(editor.chain().focus()).run(); }
+  else if (m && e.altKey && /^Digit[0-4]$/.test(e.code) && !readOnly && !viewing) {
+    e.preventDefault(); const n = Number(e.code.slice(-1));
+    (n ? editor.chain().focus().toggleHeading({ level: n }) : editor.chain().focus().setParagraph()).run();
+  }
+  else if (e.key === 'Escape') { closePops(); closeFind(); closeHistory(); }
+});
+
+load().catch(() => setStatus('Could not open this document', true)).finally(() => {
+  $('loading').classList.add('gone'); refreshInfo(); refreshToolbar();
+  if (!readOnly) editor.commands.focus('end');
+});
