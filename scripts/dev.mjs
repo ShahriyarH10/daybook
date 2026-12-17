@@ -32,6 +32,7 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '
 
 createServer(async (req, res) => {
   const url = new URL(req.url, `http://localhost:${PORT}`), path = url.pathname;
+  if (path !== '/' && path.endsWith('/')) { res.writeHead(308, { Location: path.slice(0, -1) + url.search }); return res.end(); }   // trailingSlash: false
   for (const h of headers) if (toRe(h.source).test(path)) h.headers.forEach(x => res.setHeader(x.key, x.value));
   res.setHeader('Cache-Control', 'no-cache'); // as Vercel does: always revalidate
   res.status = s => { res.statusCode = s; return res; };

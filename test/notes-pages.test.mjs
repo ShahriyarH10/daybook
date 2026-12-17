@@ -11,6 +11,8 @@ test('routes', () => {
   for (const [src, dest] of [['/n', '/notes.html'], ['/notes', '/notes.html'], ['/new', '/note.html'], ['/n/:slug', '/note.html'], ['/notes/:slug', '/note.html'], ['/s/:id', '/note.html']]) assert.equal(to[src], dest, src);
 });
 
+test('addresses typed with a final slash still open', () => assert.equal(JSON.parse(read('vercel.json')).trailingSlash, false));
+
 test('no guessable addresses', () => {
   assert.doesNotMatch(read('public/note.js'), /Math\.random/);
   assert.doesNotMatch(read('public/note.html'), /id="slug"/);
