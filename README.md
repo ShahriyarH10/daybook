@@ -12,6 +12,10 @@ database on [Neon](https://neon.tech) and serverless API functions on
   address, or a name its writer chooses (`/n/party-plan`) — chosen names are easy to guess.
 - **View-only links** (`/s/<id>`) show a note without allowing edits. They work even when the
   note has a password.
+- **Deleting** keeps a note for 30 days: restore it from "Recently deleted" on My notes, in the browser
+  that deleted it. After that it is wiped, and a random link is never handed out again.
+- **Passwords**: the first password on a note can only be set by the browser that made it (it holds a
+  key the server stores only as a hash), or by you when unlocked. Notes made before this have no key.
 - No page or API lists notes. "My notes" (`/n`) is a list kept in each person's browser, so
   clearing the browser loses it. A lost link can't be recovered by the person who lost it.
 - Whoever runs the database can read everything in it.

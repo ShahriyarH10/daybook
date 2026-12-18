@@ -17,7 +17,8 @@ beforeEach(async () => {
 const make = async (content = '<p>hi</p>', opts = {}) => (await call(create, { method: 'POST', body: { content }, ...opts })).body;
 const at = (slug, method = 'GET', body, opts = {}) => call(note, { method, body, ...opts, query: { slug, ...opts.query } });
 const row = async slug => (await db.query('SELECT * FROM notes WHERE slug = $1', [slug])).rows[0];
-const count = async () => (await db.query('SELECT count(*)::int AS n FROM notes')).rows[0].n;
+const count = async () => (await db.query('SELECT count(*)::int AS n FROM notes WHERE deleted_at IS NULL')).rows[0].n;
+const keyed = a => ({ headers: { 'x-note-key': a.key } });
 
 test('new notes get a random address', async () => {
   const r = await call(create, { method: 'POST', body: { content: '<p>hi</p>', owner_only: true } });
@@ -133,7 +134,7 @@ test('view-only links', async () => {
 
 test('note passwords', async () => {
   const a = await make();
-  assert.equal((await at(a.slug, 'PUT', { newPassword: 'pw', baseUpdated: a.updated })).status, 200);
+  assert.equal((await at(a.slug, 'PUT', { newPassword: 'pw', baseUpdated: a.updated }, keyed(a))).status, 200);
   const pw = p => ({ headers: { 'x-note-password': p } });
   for (let i = 0; i < 50; i++) assert.equal((await at(a.slug, 'GET', null, pw('pw'))).status, 200);
   for (let i = 0; i < 12; i++) assert.equal((await at(a.slug)).status, 401);
@@ -145,13 +146,13 @@ test('note passwords', async () => {
 test('note passwords in any language, with spaces or percent signs', async () => {
   for (const p of ['পাসওয়ার্ড', 'abc ', '100%', 'a%20b']) {
     const a = await make();
-    await at(a.slug, 'PUT', { newPassword: p, baseUpdated: a.updated });
+    await at(a.slug, 'PUT', { newPassword: p, baseUpdated: a.updated }, keyed(a));
     const headers = passwordHeader(p);
     assert.match(headers['x-note-password'], /^[\x21-\x7e]+$/);
     assert.equal((await at(a.slug, 'GET', null, { headers })).status, 200, p);
   }
   const a = await make();
-  await at(a.slug, 'PUT', { newPassword: '100%', baseUpdated: a.updated });
+  await at(a.slug, 'PUT', { newPassword: '100%', baseUpdated: a.updated }, keyed(a));
   assert.equal((await at(a.slug, 'GET', null, { headers: { 'x-note-password': '100%' } })).status, 200);
 });
 

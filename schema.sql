@@ -75,3 +75,8 @@ CREATE TABLE IF NOT EXISTS note_names (
   name  TEXT PRIMARY KEY,
   slug  TEXT NOT NULL REFERENCES notes(slug) ON DELETE CASCADE
 );
+
+-- Deleted notes stay for 30 days (deleted_at, ms epoch) so they can be restored. creator_key is a
+-- hash of the key only the person who made the note was given; it decides who sets the first password.
+ALTER TABLE notes ADD COLUMN IF NOT EXISTS deleted_at BIGINT;
+ALTER TABLE notes ADD COLUMN IF NOT EXISTS creator_key TEXT;

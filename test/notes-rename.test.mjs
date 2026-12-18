@@ -9,7 +9,7 @@ let db, a;
 const make = (body = {}) => call(create, { method: 'POST', body: { content: '<p>hi</p>', ...body } });
 const at = (slug, method = 'GET', body, opts = {}) => call(note, { method, body, ...opts, query: { slug, ...opts.query } });
 const rename = (from, to, opts) => at(from, 'PUT', { rename: to }, opts);
-const count = async () => (await db.query('SELECT count(*)::int AS n FROM notes')).rows[0].n;
+const count = async () => (await db.query('SELECT count(*)::int AS n FROM notes WHERE deleted_at IS NULL')).rows[0].n;
 beforeEach(async () => { db = await freshDb(); a = (await make()).body; });
 
 test('renaming is the same note under a new name', async () => {
@@ -91,7 +91,7 @@ test('unusable names are refused', async () => {
 });
 
 test("a password note needs its password to rename, and its old link doesn't give the new name away", async () => {
-  await at(a.slug, 'PUT', { newPassword: 'pw', baseUpdated: a.updated });
+  await at(a.slug, 'PUT', { newPassword: 'pw', baseUpdated: a.updated }, { headers: { 'x-note-key': a.key } });
   assert.equal((await rename(a.slug, 'hidden')).status, 401);
   const pw = { headers: { 'x-note-password': 'pw' } };
   assert.equal((await rename(a.slug, 'hidden', pw)).status, 200);
@@ -110,13 +110,13 @@ test('a private note stays private under every name', async () => {
   for (const link of ['diary', 'journal-2']) assert.deepEqual((await at(link)).body, { error: 'Not found' }, link);
 });
 
-test('deleting through an old link removes the note and frees its names', async () => {
+test('deleting through an old link deletes the note, and its names stay taken', async () => {
   await rename(a.slug, 'first');
   await rename('first', 'second');
   assert.equal((await at('second')).status, 200);
   assert.equal((await at(a.slug, 'DELETE')).status, 204);
   assert.equal((await at('second')).status, 404);
-  assert.equal((await make({ slug: 'first' })).status, 201);
+  assert.equal((await make({ slug: 'first' })).status, 409);
 });
 
 test('31st rename in an hour is 429', async () => {

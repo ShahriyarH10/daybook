@@ -1,7 +1,7 @@
 import { sql } from '../_db.js';
 import { isOwner, sameOrigin } from '../_auth.js';
 import { take, refund, WRONG_PW, RENAME } from '../_limits.js';
-import { SLUG_RE, MAX_LEN, MAX_HISTORY, hashPassword, checkPassword, findNote, renameNote, rowToNote } from '../_notes.js';
+import { SLUG_RE, MAX_LEN, MAX_HISTORY, TRASH_MS, hashPassword, checkPassword, findNote, keyOk, renameNote, rowToNote } from '../_notes.js';
 import { cleanName } from '../../public/lib/note-name.js';
 
 // True when the request may open the note; otherwise the refusal has been sent.
@@ -33,6 +33,14 @@ export default async function handler(req, res) {
     const owner = await isOwner(req);
     const row = await findNote(address);
     if (!row || (row.owner_only && !owner)) return res.status(404).json({ error: 'Not found' });
+    if (row.deleted_at) {
+      // Restoring shows nothing of the note, so it needs no password; the note's own password still guards it afterwards
+      if (req.method === 'PUT' && req.body?.restore === true && Date.now() - Number(row.deleted_at) < TRASH_MS) {
+        await sql`UPDATE notes SET deleted_at = NULL WHERE slug = ${row.slug}`;
+        return res.status(204).end();
+      }
+      return res.status(404).json({ error: 'Not found' });
+    }
     if (!(await passwordOk(req, res, row))) return;
     const { slug } = row;   // the note's permanent key; address may be one of its names
 
@@ -74,6 +82,11 @@ export default async function handler(req, res) {
 
       if (typeof newPassword === 'string' && newPassword.length > 1024) return res.status(400).json({ error: 'That password is too long' });
 
+      // Without a password anyone with the link could set one and lock the maker out
+      if (typeof newPassword === 'string' && newPassword && !row.password_hash && row.creator_key && !owner && !keyOk(req.headers['x-note-key'], row.creator_key)) {
+        return res.status(403).json({ error: 'Only the person who made this note can set its password' });
+      }
+
       // newPassword: undefined = keep, '' = remove, string = set
       let hash = row.password_hash;
       if (typeof newPassword === 'string') hash = newPassword ? hashPassword(newPassword) : null;
@@ -98,7 +111,7 @@ export default async function handler(req, res) {
       return res.status(200).json(rowToNote(saved));
     }
 
-    await sql`DELETE FROM notes WHERE slug = ${slug}`;
+    await sql`UPDATE notes SET deleted_at = ${Date.now()} WHERE slug = ${slug}`;
     return res.status(204).end();
   } catch (err) {
     console.error(err);

@@ -47,3 +47,10 @@ test('moving a sent copy does not mark it unsent', () => {
   assert.equal(storage.getItem('note:new-name'), 'sent');
   assert.equal(storage.getItem('note-unsent:new-name'), null);
 });
+
+test("a note's key moves with it to the new name", () => {
+  storage.setItem('note-key:old', 'k3y');
+  moveCopy(storage, 'old', 'party-plan');
+  assert.equal(storage.getItem('note-key:party-plan'), 'k3y');
+  assert.equal(storage.getItem('note-key:old'), null);
+});

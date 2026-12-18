@@ -1,17 +1,17 @@
 import { sql } from './_db.js';
 import { sameOrigin } from './_auth.js';
 import { take, NEW_NOTE } from './_limits.js';
-import { SLUG_RE, MAX_LEN, newShareId, newSlug, noNamesYet, rowToNote } from './_notes.js';
+import { SLUG_RE, MAX_LEN, hashKey, newKey, newShareId, newSlug, noNamesYet, purgeDeleted, rowToNote } from './_notes.js';
 
 // Undefined when the address is taken, including as another note's current or former name
-async function insertAt(slug, content) {
-  const now = Date.now(), shareId = newShareId();
+async function insertAt(slug, content, key) {
+  const now = Date.now(), shareId = newShareId(), creator = hashKey(key);
   try {
     // Claims the name in the same statement, so a rename can't take it at the same moment
     const [row] = await sql`
       WITH n AS (
-        INSERT INTO notes (slug, content, share_id, owner_only, created_at, updated_at)
-        SELECT ${slug}::text, ${content}::text, ${shareId}::text, FALSE, ${now}::bigint, ${now}::bigint
+        INSERT INTO notes (slug, content, share_id, owner_only, creator_key, created_at, updated_at)
+        SELECT ${slug}::text, ${content}::text, ${shareId}::text, FALSE, ${creator}::text, ${now}::bigint, ${now}::bigint
         WHERE NOT EXISTS (SELECT 1 FROM note_names WHERE name = ${slug})
         ON CONFLICT (slug) DO NOTHING
         RETURNING *),
@@ -23,8 +23,8 @@ async function insertAt(slug, content) {
     if (!noNamesYet(err)) throw err;
   }
   const [row] = await sql`
-    INSERT INTO notes (slug, content, share_id, owner_only, created_at, updated_at)
-    VALUES (${slug}, ${content}, ${shareId}, FALSE, ${now}, ${now})
+    INSERT INTO notes (slug, content, share_id, owner_only, creator_key, created_at, updated_at)
+    VALUES (${slug}, ${content}, ${shareId}, FALSE, ${creator}, ${now}, ${now})
     ON CONFLICT (slug) DO NOTHING
     RETURNING *`;
   return row;
@@ -54,12 +54,14 @@ export default async function handler(req, res) {
   }
   try {
     if (!(await take(req, ...NEW_NOTE))) return res.status(429).json({ error: 'Too many new notes' });
+    purgeDeleted().catch(err => console.error(err));   // housekeeping must never stop a note being made
+    const key = newKey();
     let row;
-    if (slug) row = await insertAt(slug, content);
-    else for (let tries = 0; !row && tries < 5; tries++) row = await insertAt(newSlug(), content);
+    if (slug) row = await insertAt(slug, content, key);
+    else for (let tries = 0; !row && tries < 5; tries++) row = await insertAt(newSlug(), content, key);
     if (!row && !slug) throw new Error('No free random address');
     if (!row) return res.status(409).json({ error: 'That name is taken', taken: true });
-    return res.status(201).json(rowToNote(row));
+    return res.status(201).json({ ...rowToNote(row), key });   // the only time the key is shown
   } catch (err) {
     console.error(err);
     return res.status(500).json({ error: 'Internal server error' });

@@ -1,5 +1,5 @@
 import { createEditor, markdownToHtml } from '/vendor/editor.js';
-import { listNotes, rememberNote, forgetNote } from '/lib/my-notes.js';
+import { listNotes, rememberNote, forgetNote, trashNote } from '/lib/my-notes.js';
 import { lockWithOtherTabs, answerUnsaved } from '/lib/lock.js';
 import { keepCopy, markSent, moveCopy, unsentCopy, passwordHeader } from '/lib/note-copy.js';
 import { cleanName } from '/lib/note-name.js';
@@ -91,9 +91,12 @@ function renderRecent() {
 function showActions() { ['b-share', 'm-share', 'm-link', 'm-pw', 'm-hist', 'm-del'].forEach(id => $(id).hidden = readOnly || !slug); }
 
 // ── API ──
+// Only the browser that made a note holds its key, and only the key sets the note's first password
+const keepKey = made => { if (made.key) try { localStorage.setItem('note-key:' + made.slug, made.key); } catch {} };
 async function api(method, body, query = '') {
+  const key = slug && localStorage.getItem('note-key:' + slug);
   const r = await fetch(slug ? '/api/notes/' + encodeURIComponent(slug) + query : '/api/notes', {
-    method, headers: { 'Content-Type': 'application/json', ...passwordHeader(password) }, body: body ? JSON.stringify(body) : undefined
+    method, headers: { 'Content-Type': 'application/json', ...passwordHeader(password), ...(key ? { 'x-note-key': key } : {}) }, body: body ? JSON.stringify(body) : undefined
   });
   if (r.status === 204) return null;
   const data = await r.json().catch(() => ({}));
@@ -500,6 +503,7 @@ async function createBlank() {
   saving = true;   // a save now would make a second note
   try {
     note = await api('POST', { blank: true });
+    keepKey(note);
     slug = note.slug;
     history.replaceState(null, '', '/n/' + slug);
     showActions(); showAddress(); updatedLabel(); remember();
@@ -546,6 +550,7 @@ async function save(extra = {}) {
     if (slug) { note = await api('PUT', { content, baseUpdated: note ? note.updated : 0, ...extra }); adopt(note.slug); }
     else {
       note = await api('POST', wanted ? { content, slug: wanted } : { content });
+      keepKey(note);
       localStorage.removeItem(draftKey());
       slug = note.slug; wanted = null;
       history.replaceState(null, '', '/n/' + slug);
@@ -570,6 +575,7 @@ async function save(extra = {}) {
       forgetNote(localStorage, slug);
     }
     else if (e.locked) { halted = 'Locked. Reload to unlock'; setStatus(halted, true); }
+    else if (e.status === 403) setStatus(e.message, true);
     else if (e.status === 413) setStatus('Too large to save. Remove some images', true);
     else if (e.status === 429) { setStatus('Too many tries. Wait a few minutes', true); retry = 60000; }
     else { setStatus(kept ? 'Offline. Kept in this browser' : 'Offline. Not saved yet', true); retry = 5000; }
@@ -659,17 +665,17 @@ $('m-pw').onclick = async () => {
     text: has ? 'Enter a new password, or leave it empty to remove it' : 'Anyone opening the edit link will need it. Read-only links keep working',
     ok: 'Save', placeholder: 'Password' });
   if (v === null) return;
-  if (!(await saveNow({ newPassword: v })) || note.hasPassword !== !!v) return toast('Password not changed. Try again');
+  if (!(await saveNow({ newPassword: v })) || note.hasPassword !== !!v) return toast(statusEl.classList.contains('err') ? statusEl.textContent : 'Password not changed. Try again');
   $('m-pw').querySelector('span').textContent = v ? 'Change or remove password' : 'Set password';
   toast(v ? 'Password set' : 'Password removed');
 };
 $('m-del').onclick = async () => {
-  const ok = await ask({ title: 'Delete this document?', text: 'The note, its history and its read-only link will stop working for everyone. This can’t be undone', type: 'none', ok: 'Delete' });
+  const ok = await ask({ title: 'Delete this document?', text: 'The note, its history and its read-only link stop working for everyone. You can restore it from My notes for 30 days, then it is gone for good', type: 'none', ok: 'Delete' });
   if (ok === null) return;
   clearTimeout(saveTimer); saveTimer = null;
   try { await api('DELETE'); } catch { toast('Could not delete'); return; }
   localStorage.removeItem('note:' + slug); lastSaved = html();
-  forgetNote(localStorage, slug); leaving = true;
+  trashNote(localStorage, slug); forgetNote(localStorage, slug); leaving = true;
   location.href = '/n';
 };
 // ── version history ──

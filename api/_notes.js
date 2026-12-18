@@ -1,5 +1,27 @@
-import { randomBytes, randomInt, scryptSync, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, randomInt, scryptSync, timingSafeEqual } from 'node:crypto';
 import { sql } from './_db.js';
+
+export const TRASH_MS = 30 * 24 * 60 * 60_000;
+
+// The key given to whoever makes a note. Only its hash is stored.
+export const newKey = () => randomBytes(16).toString('base64url');
+export const hashKey = key => createHash('sha256').update(String(key)).digest('hex');
+export function keyOk(given, storedHash) {
+  if (typeof given !== 'string' || !given || !storedHash) return false;
+  const a = Buffer.from(hashKey(given)), b = Buffer.from(storedHash);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+// Wipes notes deleted over 30 days ago. A note at a random link stays behind, empty, so the link is never
+// handed out again; names a person chose are freed (unless they look like random links).
+const RANDOM = '^([0-9a-f]{32}|(?=.*[0-9])(?=.*[a-z])[a-z0-9]{8})$';
+export async function purgeDeleted(now = Date.now()) {
+  const cutoff = now - TRASH_MS;
+  await sql`DELETE FROM note_versions WHERE slug IN (SELECT slug FROM notes WHERE deleted_at < ${cutoff})`;
+  await sql`UPDATE notes SET content = '', password_hash = NULL WHERE deleted_at < ${cutoff} AND content <> ''`;
+  await sql`DELETE FROM note_names WHERE name !~ ${RANDOM} AND slug IN (SELECT slug FROM notes WHERE deleted_at < ${cutoff})`;
+  await sql`DELETE FROM notes WHERE deleted_at < ${cutoff} AND slug !~ ${RANDOM}`;
+}
 
 // Postgres for "no such table": the code is live but schema.sql hasn't been re-run yet
 export const noNamesYet = err => err?.code === '42P01';

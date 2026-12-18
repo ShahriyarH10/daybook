@@ -6,9 +6,11 @@ export function keepCopy(storage, slug, content, baseUpdated) {
 }
 export const markSent = (storage, slug) => storage.removeItem('note-unsent:' + slug);
 
-// Takes a renamed note's copy with it. Unsent text already at the new address is newer than a sent copy.
+// Takes a renamed note's copy and key with it. Unsent text already at the new address is newer than a sent copy.
 export function moveCopy(storage, from, to) {
   const keep = storage.getItem('note-unsent:' + from) === null && storage.getItem('note-unsent:' + to) !== null;
+  const key = storage.getItem('note-key:' + from);
+  if (key !== null) { storage.setItem('note-key:' + to, key); storage.removeItem('note-key:' + from); }
   for (const k of ['note:', 'note-unsent:']) {
     const v = storage.getItem(k + from);
     if (v !== null && !keep) storage.setItem(k + to, v);

@@ -25,13 +25,16 @@ h1{font:500 32px/1.2 Fraunces,serif;margin-bottom:8px}
 main>p{color:var(--ink-s);max-width:60ch}
 ul{list-style:none;margin-top:24px}
 li{display:flex;align-items:center;gap:8px;padding:12px 0;border-bottom:1px solid var(--line)}
-li a{flex:1;min-width:0;color:var(--ink);font-weight:500;text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+li a,li .name{flex:1;min-width:0;color:var(--ink);font-weight:500;text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+li .name{color:var(--ink-s)}
+h2{font:500 22px/1.3 Fraunces,serif;margin:48px 0 8px}
+#trash>p{color:var(--ink-s);max-width:60ch}
 li a:hover{text-decoration:underline;text-underline-offset:4px}
 .meta{color:var(--ink-s);font-size:13px;white-space:nowrap;margin-right:8px}
 #empty{margin-top:32px}
 .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 16px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:calc(100vw - 32px)}
 .toast.show{opacity:1}
-@media (max-width:640px){li{flex-wrap:wrap}li a{flex-basis:100%}.meta{flex:1}}
+@media (max-width:640px){li{flex-wrap:wrap}li a,li .name{flex-basis:100%}.meta{flex:1}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -45,6 +48,11 @@ li a:hover{text-decoration:underline;text-underline-offset:4px}
   <p>These notes are listed only in this browser. Save the links you want to keep: if you clear your browser, the list is gone.</p>
   <p id="empty" hidden>No notes yet</p>
   <ul id="list"></ul>
+  <section id="trash" hidden>
+    <h2>Recently deleted</h2>
+    <p>Deleted notes stay here for 30 days, then they are gone for good. Their links don't work until you restore them.</p>
+    <ul id="trash-list"></ul>
+  </section>
 </main>
 <div class="toast" id="toast" role="status"></div>
 <script type="module" src="/notes.js"></script>

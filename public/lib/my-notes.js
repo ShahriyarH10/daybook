@@ -21,3 +21,15 @@ export function forgetNote(storage, slug) { write(storage, listNotes(storage).fi
 export function hidePrivateTitles(storage) {
   write(storage, listNotes(storage).map(n => n.private ? { ...n, title: n.slug } : n));
 }
+
+// Notes deleted in this browser. The server keeps a deleted note for 30 days.
+const TRASH = 'trash-notes', KEEP_MS = 30 * 86_400_000;
+export function listTrash(storage, now = Date.now()) {
+  return parse(storage.getItem(TRASH)).filter(n => n && typeof n.slug === 'string' && now - n.deleted < KEEP_MS).sort((a, b) => b.deleted - a.deleted);
+}
+export function trashNote(storage, slug, now = Date.now()) {
+  try { storage.setItem(TRASH, JSON.stringify([{ slug, deleted: now }, ...listTrash(storage, now).filter(n => n.slug !== slug)])); } catch {}
+}
+export function untrashNote(storage, slug, now = Date.now()) {
+  try { storage.setItem(TRASH, JSON.stringify(listTrash(storage, now).filter(n => n.slug !== slug))); } catch {}
+}

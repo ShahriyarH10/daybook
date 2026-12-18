@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { JSDOM } from 'jsdom';
 import { outboxAction, ownerState, clearPrivateData, lockNow, showLockScreen, lockWithOtherTabs, answerUnsaved } from '../public/lib/lock.js';
 import { makeOutbox } from '../public/lib/outbox.js';
-import { listNotes, rememberNote, forgetNote, hidePrivateTitles } from '../public/lib/my-notes.js';
+import { listNotes, rememberNote, forgetNote, hidePrivateTitles, listTrash, trashNote, untrashNote } from '../public/lib/my-notes.js';
 
 const FRIEND = 'f'.repeat(32);
 let storage, win;
@@ -178,4 +178,23 @@ test('both task pages check the lock before showing saved tasks', () => {
     assert.match(html, /b-lock/);
     assert.match(html, /makeOutbox\(localStorage/); assert.match(html, /answerUnsaved\(/);
   }
+});
+
+test('locking keeps the keys that let a person protect their own notes', () => {
+  storage.setItem('note-key:a7k39x2m', 'k3y');
+  clearPrivateData(storage);
+  assert.equal(storage.getItem('note-key:a7k39x2m'), 'k3y');
+});
+
+test('deleted notes are listed for 30 days, newest first, and can be taken off the list', () => {
+  const now = 100 * 86_400_000;
+  trashNote(storage, 'old-one', now - 29 * 86_400_000);
+  trashNote(storage, 'new-one', now - 1000);
+  trashNote(storage, 'gone', now - 31 * 86_400_000);
+  assert.deepEqual(listTrash(storage, now).map(n => n.slug), ['new-one', 'old-one']);
+  trashNote(storage, 'old-one', now);
+  assert.deepEqual(listTrash(storage, now).map(n => n.slug), ['old-one', 'new-one']);
+  untrashNote(storage, 'new-one', now);
+  assert.deepEqual(listTrash(storage, now).map(n => n.slug), ['old-one']);
+  for (const bad of ['{', '5', '[null, 3, {"slug":5}]']) { storage.setItem('trash-notes', bad); assert.deepEqual(listTrash(storage, now), [], bad); }
 });

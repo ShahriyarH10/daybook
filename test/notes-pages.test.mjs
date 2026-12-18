@@ -59,3 +59,25 @@ test('My notes shows each note by its link, as text', async () => {
   renderNotes(ul, [], () => {});
   assert.equal(ul.children.length, 0);
 });
+
+test('Recently deleted shows each note by its link, as text, with a Restore button', async () => {
+  const { window } = new JSDOM('<ul id="t"></ul>');
+  globalThis.document = window.document;
+  const { renderTrash } = await import('../public/notes.js');
+  const ul = document.getElementById('t'), acted = [];
+  renderTrash(ul, [{ slug: 'party-plan', deleted: Date.now() - 2 * 86_400_000 }, { slug: '<img src=x onerror=alert(1)>', deleted: Date.now() }], (what, n) => acted.push([what, n.slug]));
+  assert.equal(ul.querySelector('img'), null);
+  assert.equal(ul.querySelector('li span').textContent, '/n/party-plan');
+  ul.querySelector('button').click();
+  assert.deepEqual(acted, [['restore', 'party-plan']]);
+  assert.match(ul.querySelector('.meta').textContent, /28 days left|27 days left/);
+});
+
+test('My notes has a Recently deleted section, and the note page sends and keeps the maker key', () => {
+  assert.match(read('public/notes.html'), /id="trash"[\s\S]*id="trash-list"/);
+  const src = read('public/note.js');
+  assert.match(src, /'x-note-key'/);
+  assert.match(src, /localStorage\.setItem\('note-key:'/);
+  assert.match(src, /trashNote\(localStorage, slug\)/);
+  assert.doesNotMatch(src, /can’t be undone/);
+});
