@@ -189,6 +189,72 @@
       "source": "/index.html",
       "destination": "/",
       "permanent": false
+    },
+    {
+      "source": "/n",
+      "has": [
+        {
+          "type": "host",
+          "value": "daybook.shahriyar.site"
+        }
+      ],
+      "destination": "https://notepad.shahriyar.site/?from=daybook",
+      "permanent": false
+    },
+    {
+      "source": "/notes",
+      "has": [
+        {
+          "type": "host",
+          "value": "daybook.shahriyar.site"
+        }
+      ],
+      "destination": "https://notepad.shahriyar.site/?from=daybook",
+      "permanent": false
+    },
+    {
+      "source": "/n/:slug",
+      "has": [
+        {
+          "type": "host",
+          "value": "daybook.shahriyar.site"
+        }
+      ],
+      "destination": "https://notepad.shahriyar.site/n/:slug?from=daybook",
+      "permanent": false
+    },
+    {
+      "source": "/notes/:slug",
+      "has": [
+        {
+          "type": "host",
+          "value": "daybook.shahriyar.site"
+        }
+      ],
+      "destination": "https://notepad.shahriyar.site/n/:slug?from=daybook",
+      "permanent": false
+    },
+    {
+      "source": "/new",
+      "has": [
+        {
+          "type": "host",
+          "value": "daybook.shahriyar.site"
+        }
+      ],
+      "destination": "https://notepad.shahriyar.site/new?from=daybook",
+      "permanent": false
+    },
+    {
+      "source": "/s/:id",
+      "has": [
+        {
+          "type": "host",
+          "value": "daybook.shahriyar.site"
+        }
+      ],
+      "destination": "https://notepad.shahriyar.site/s/:id",
+      "permanent": false
     }
   ],
   "rewrites": [

@@ -16,4 +16,4 @@ export function parsePath(pathname) {
 }
 
 // On once notepad.shahriyar.site works: old links go there, and each browser's notes move over
-export const MOVE_ON = false;
+export const MOVE_ON = true;

@@ -92,3 +92,16 @@ test('every address the sites use themselves is reserved', () => {
 test('the note pages build links with the helpers only', () => {
   for (const f of ['note.js', 'notes.js']) assert.doesNotMatch(readFileSync(new URL('../public/' + f, import.meta.url), 'utf8'), /['"`]\/n(\/|['"`])/, f);
 });
+
+test('the switch: every old notes address on daybook opens the same thing on notepad', () => {
+  const to = p => { const r = at(DAY, p); return [r.status, r.redirect]; };
+  for (const [from, dest] of [
+    ['/n', '/?from=daybook'], ['/notes', '/?from=daybook'],
+    ['/n/abc', '/n/abc?from=daybook'], ['/n/OLD-Note', '/n/OLD-Note?from=daybook'], ['/notes/abc', '/n/abc?from=daybook'], ['/n/api', '/n/api?from=daybook'],
+    ['/new', '/new?from=daybook'], ['/new?name=trip', '/new?from=daybook&name=trip'], ['/s/xY_-9', '/s/xY_-9']
+  ]) assert.deepEqual(to(from), [307, `https://${PAD}${dest}`], from);
+  assert.deepEqual(to('/n/abc/'), [308, '/n/abc']);   // and from there as above
+  for (const p of ['/', '/classic.html', '/move.html', '/api/notes/x', '/api/shared/x']) assert.equal(at(DAY, p).redirect, undefined, p);
+  for (const p of ['/n', '/n/abc', '/new', '/s/abc']) for (const host of [PAD, PREVIEW]) assert.equal(at(host, p).redirect, undefined, host + p);
+  assert.equal(sites.MOVE_ON, true);
+});
