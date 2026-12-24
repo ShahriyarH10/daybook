@@ -1,4 +1,4 @@
-// Local site at http://localhost:5178 with a throwaway in-memory database.
+// Both sites, at http://daybook.localhost:5178 and http://notepad.localhost:5178, with a throwaway in-memory database.
 // Never reads .env, so it can't reach the real data.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { PGlite } from '@electric-sql/pglite';
 import { setSql } from '../api/_db.js';
 import { hashPassword } from '../api/_notes.js';
+import { route } from './routes.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const PORT = 5178, PASSWORD = 'local-dev-password';
@@ -20,9 +21,8 @@ await db.query(`INSERT INTO notes (slug, content, share_id, created_at, updated_
 await db.query(`INSERT INTO tasks (id, title, created_at) VALUES ('seed', 'Seeded private task', $1)`, [Date.now()]);
 setSql(async (strings, ...values) => (await db.sql(strings, ...values)).rows);
 
-// The subset of Vercel's path patterns that vercel.json uses
-const toRe = src => new RegExp('^' + src.replace(/:\w+/g, '[^/]+') + '$');
-const { headers, rewrites } = JSON.parse(readFileSync(join(ROOT, 'vercel.json'), 'utf8'));
+const config = JSON.parse(readFileSync(join(ROOT, 'vercel.json'), 'utf8'));
+const realHost = host => host === `localhost:${PORT}` ? 'daybook.shahriyar.site' : host.replace(`localhost:${PORT}`, 'shahriyar.site');
 const API = [
   [/^\/api\/(owner|tasks|journal|notes)$/, m => [`${m[1]}.js`, {}]],
   [/^\/api\/(tasks|journal|shared)\/([^/]+)$/, m => [`${m[1]}/[id].js`, { id: decodeURIComponent(m[2]) }]],
@@ -32,8 +32,9 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '
 
 createServer(async (req, res) => {
   const url = new URL(req.url, `http://localhost:${PORT}`), path = url.pathname;
-  if (path !== '/' && path.endsWith('/')) { res.writeHead(308, { Location: path.slice(0, -1) + url.search }); return res.end(); }   // trailingSlash: false
-  for (const h of headers) if (toRe(h.source).test(path)) h.headers.forEach(x => res.setHeader(x.key, x.value));
+  const to = route(config, realHost(req.headers.host || ''), req.url);
+  for (const [k, v] of Object.entries(to.headers)) res.setHeader(k, v);
+  if (to.redirect) { res.writeHead(to.status, { Location: to.redirect.replace(/^https:\/\/(\w+)\.shahriyar\.site/, `http://$1.localhost:${PORT}`) }); return res.end(); }
   res.setHeader('Cache-Control', 'no-cache'); // as Vercel does: always revalidate
   res.status = s => { res.statusCode = s; return res; };
   res.json = b => { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(b)); return res; };
@@ -47,8 +48,7 @@ createServer(async (req, res) => {
       req.body = chunks.length ? JSON.parse(Buffer.concat(chunks)) : undefined;
       return await (await import('../api/' + file)).default(req, res);
     }
-    const hit = rewrites.slice(0, -1).find(r => toRe(r.source).test(path));
-    const file = normalize(hit ? hit.destination : path === '/' ? '/index.html' : decodeURIComponent(path));
+    const file = normalize(decodeURIComponent(to.file));
     const data = await readFile(join(ROOT, 'public', file));
     res.setHeader('Content-Type', TYPES[extname(file)] || 'application/octet-stream');
     res.end(data);
@@ -56,4 +56,4 @@ createServer(async (req, res) => {
     if (err.code !== 'ENOENT') console.error(err);
     res.status(err.code === 'ENOENT' ? 404 : 500).end();
   }
-}).listen(PORT, '127.0.0.1', () => console.log(`http://localhost:${PORT}  password: ${PASSWORD}`));
+}).listen(PORT, '127.0.0.1', () => console.log(`http://daybook.localhost:${PORT}  http://notepad.localhost:${PORT}  password: ${PASSWORD}`));

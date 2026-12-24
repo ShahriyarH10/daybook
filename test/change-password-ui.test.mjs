@@ -81,7 +81,7 @@ test('typing in the dialog does not trigger the page’s shortcuts', () => {
 
 test('both task pages have the key button', () => {
   const read = f => readFileSync(new URL('../public/' + f, import.meta.url), 'utf8');
-  assert.match(read('index.html'), /id="b-password"[\s\S]*id="b-lock"/);
+  assert.match(read('planner.html'), /id="b-password"[\s\S]*id="b-lock"/);
   assert.match(read('classic.html'), /id="b-password"[\s\S]*id="b-lock"[\s\S]*id="m-password"[\s\S]*id="m-lock"/);
-  for (const f of ['index.js', 'classic.js']) assert.match(read(f), /showChangePassword\(/, f);
+  for (const f of ['planner.js', 'classic.js']) assert.match(read(f), /showChangePassword\(/, f);
 });

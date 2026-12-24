@@ -138,3 +138,15 @@ test('notes keep working before schema.sql has been re-run', async () => {
   assert.equal((await at('early')).body.slug, 'early');
   assert.equal((await at('nothing-here')).status, 404);
 });
+
+test('reserved names are refused, and a note that already has one keeps working', async () => {
+  for (const name of ['new', 'api']) {
+    for (const r of [await rename(a.slug, name), await make({ slug: name })]) {
+      assert.equal(r.status, 400, name);
+      assert.deepEqual(r.body, { error: 'That name is reserved', reserved: true });
+    }
+  }
+  await db.query("INSERT INTO notes (slug, content, share_id, owner_only, created_at, updated_at) VALUES ('api', 'old', 'sh', FALSE, 1, 1)");
+  assert.equal((await at('api')).body.content, 'old');
+  assert.equal((await at('api', 'PUT', { content: 'new text', baseUpdated: 1 })).body.content, 'new text');
+});

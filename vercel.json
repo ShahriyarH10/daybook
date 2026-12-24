@@ -23,6 +23,21 @@
       ]
     },
     {
+      "source": "/(.*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "notepad.shahriyar.site"
+        }
+      ],
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
       "source": "/n",
       "headers": [
         {
@@ -125,9 +140,68 @@
           "value": "noindex, nofollow"
         }
       ]
+    },
+    {
+      "source": "/move.html",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    }
+  ],
+  "redirects": [
+    {
+      "source": "/planner.html",
+      "has": [
+        {
+          "type": "host",
+          "value": "notepad.shahriyar.site"
+        }
+      ],
+      "destination": "https://daybook.shahriyar.site/",
+      "permanent": false
+    },
+    {
+      "source": "/index.html",
+      "has": [
+        {
+          "type": "host",
+          "value": "notepad.shahriyar.site"
+        }
+      ],
+      "destination": "https://daybook.shahriyar.site/",
+      "permanent": false
+    },
+    {
+      "source": "/classic.html",
+      "has": [
+        {
+          "type": "host",
+          "value": "notepad.shahriyar.site"
+        }
+      ],
+      "destination": "https://daybook.shahriyar.site/classic.html",
+      "permanent": false
+    },
+    {
+      "source": "/index.html",
+      "destination": "/",
+      "permanent": false
     }
   ],
   "rewrites": [
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "notepad.shahriyar.site"
+        }
+      ],
+      "destination": "/notes.html"
+    },
     {
       "source": "/new",
       "destination": "/note.html"
@@ -150,6 +224,20 @@
     },
     {
       "source": "/s/:id",
+      "destination": "/note.html"
+    },
+    {
+      "source": "/",
+      "destination": "/planner.html"
+    },
+    {
+      "source": "/:slug([A-Za-z0-9][A-Za-z0-9_-]*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "notepad.shahriyar.site"
+        }
+      ],
       "destination": "/note.html"
     },
     {

@@ -171,7 +171,7 @@ test('other tabs, and pages restored with Back, lock too', () => {
 
 test('both task pages check the lock before showing saved tasks', () => {
   const read = f => ['html', 'js'].map(x => readFileSync(new URL('../public/' + f.replace('html', x), import.meta.url), 'utf8')).join('\n');
-  for (const [f, start, first] of [['index.html', 'async function boot()', 'tasks = load(LS)'], ['classic.html', 'async function init()', 'tasks=lsLoad()']]) {
+  for (const [f, start, first] of [['planner.html', 'async function boot()', 'tasks = load(LS)'], ['classic.html', 'async function init()', 'tasks=lsLoad()']]) {
     const html = read(f), body = html.slice(html.indexOf(start));
     assert.match(html, /outboxAction\(/);
     assert.ok(body.indexOf('ownerState()') > 0 && body.indexOf('ownerState()') < body.indexOf(first), f);
@@ -197,4 +197,18 @@ test('deleted notes are listed for 30 days, newest first, and can be taken off t
   untrashNote(storage, 'new-one', now);
   assert.deepEqual(listTrash(storage, now).map(n => n.slug), ['old-one']);
   for (const bad of ['{', '5', '[null, 3, {"slug":5}]']) { storage.setItem('trash-notes', bad); assert.deepEqual(listTrash(storage, now), [], bad); }
+});
+
+test('each site asks for the password in its own words', () => {
+  globalThis.location = new URL('https://notepad.shahriyar.site/diary');
+  showLockScreen({ site: 'notepad' });
+  const el = document.getElementById('lock-screen');
+  assert.equal(el.querySelector('h1').textContent, 'Notepad');
+  assert.equal(el.querySelector('p').textContent, 'Enter the password to open private notes.');
+  assert.deepEqual([el.querySelector('a').textContent, el.querySelector('a').getAttribute('href')], ['Back to My notes', '/']);
+  el.remove(); showLockScreen();
+  const day = document.getElementById('lock-screen');
+  assert.equal(day.querySelector('h1').textContent, 'Daybook');
+  assert.equal(day.querySelector('p').textContent, 'Enter the password to open tasks and journal.');
+  assert.deepEqual([day.querySelector('a').textContent, day.querySelector('a').getAttribute('href')], ['Go to Notepad', '/n']);
 });

@@ -2,7 +2,7 @@ import { sql } from '../_db.js';
 import { isOwner, sameOrigin } from '../_auth.js';
 import { take, refund, WRONG_PW, RENAME } from '../_limits.js';
 import { SLUG_RE, MAX_LEN, MAX_HISTORY, TRASH_MS, hashPassword, checkPassword, findNote, keyOk, renameNote, rowToNote } from '../_notes.js';
-import { cleanName } from '../../public/lib/note-name.js';
+import { cleanName, isReserved } from '../../public/lib/note-name.js';
 
 // True when the request may open the note; otherwise the refusal has been sent.
 // Only actual guesses count toward the limit, and correct ones are given back.
@@ -63,6 +63,7 @@ export default async function handler(req, res) {
 
     if (req.method === 'PUT' && req.body?.rename !== undefined) {
       const name = typeof req.body.rename === 'string' ? req.body.rename.toLowerCase() : '';
+      if (isReserved(name)) return res.status(400).json({ error: 'That name is reserved', reserved: true });
       if (!SLUG_RE.test(name) || cleanName(name) !== name) return res.status(400).json({ error: 'Invalid note name' });
       if (!(await take(req, ...RENAME))) return res.status(429).json({ error: 'Too many renames' });
       let renamed;

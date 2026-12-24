@@ -1,6 +1,7 @@
 import { sql } from './_db.js';
 import { sameOrigin } from './_auth.js';
 import { take, NEW_NOTE } from './_limits.js';
+import { isReserved } from '../public/lib/note-name.js';
 import { SLUG_RE, MAX_LEN, hashKey, newKey, newShareId, newSlug, noNamesYet, purgeDeleted, rowToNote } from './_notes.js';
 
 // Undefined when the address is taken, including as another note's current or former name
@@ -50,6 +51,7 @@ export default async function handler(req, res) {
   let slug = null;   // null = pick a random one
   if (req.body.slug !== undefined) {
     slug = typeof req.body.slug === 'string' ? req.body.slug.toLowerCase() : '';
+    if (isReserved(slug)) return res.status(400).json({ error: 'That name is reserved', reserved: true });
     if (!SLUG_RE.test(slug) || RANDOM_RE.test(slug)) return res.status(400).json({ error: 'Invalid note name' });
   }
   try {

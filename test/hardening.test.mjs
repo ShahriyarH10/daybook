@@ -15,14 +15,14 @@ test('every page only runs scripts from this site', () => {
   const all = Object.fromEntries(headers.find(h => h.source === '/(.*)').headers.map(h => [h.key, h.value]));
   assert.match(all['Content-Security-Policy'] || '', /script-src 'self';/);
   assert.match(all['Content-Security-Policy'], /connect-src 'self';/);
-  for (const f of ['index', 'classic', 'note', 'notes']) {
+  for (const f of ['planner', 'classic', 'note', 'notes']) {
     assert.doesNotMatch(read(`public/${f}.html`), /<script(?![^>]*\ssrc="\/)[^>]*>|<[^>]+\son[a-z]+=/i, f);
   }
-  for (const f of ['index.js', 'classic.js']) assert.doesNotMatch(read('public/' + f), /unpkg|from ['"]https?:|from ['"]three/, f);
+  for (const f of ['planner.js', 'classic.js']) assert.doesNotMatch(read('public/' + f), /unpkg|from ['"]https?:|from ['"]three/, f);
 });
 
 test('ids and categories are escaped in page markup', () => {
-  for (const f of ['index.js', 'classic.js']) {
+  for (const f of ['planner.js', 'classic.js']) {
     const src = read('public/' + f);
     assert.doesNotMatch(src, /data-id="\$\{t\.id\}"|data-go="[jt]:\$\{[jt]\.id\}"/, f);
     const esc = new Function('return ' + /const esc\s*=\s*(.*);\n/.exec(src)[1])();

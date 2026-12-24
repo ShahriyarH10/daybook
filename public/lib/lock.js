@@ -1,5 +1,8 @@
 // The owner's lock: password page, Lock button, and what to do with queued changes.
 import { listNotes, hidePrivateTitles } from './my-notes.js';
+import { unsentNotes } from './note-copy.js';
+import { homePath } from './sites.js';
+import { clearSpare, listSpare } from './spare-texts.js';
 
 // '1' = locked with the Lock button (data cleared), 'expired' = the server asked for the password
 export const LOCKED = 'daybook_locked';
@@ -25,6 +28,20 @@ export async function ownerState() {
   return localStorage.getItem(LOCKED) ? 'locked' : 'offline';
 }
 
+// Every note from before random addresses is private, whether or not this browser's list says so.
+// A short random link could also be an old note's name, so those are kept only if listed as public.
+function clearedByLock(storage) {
+  const secret = new Set(listNotes(storage).filter(n => n.private).map(n => n.slug));
+  const open = new Set(listNotes(storage).filter(n => !n.private && /^(?=.*\d)(?=.*[a-z])[a-z0-9]{8}$/.test(n.slug)).map(n => n.slug));
+  return slug => secret.has(slug) || (!/^[0-9a-f]{32}$/.test(slug) && !open.has(slug));
+}
+
+// Names of the texts locking would erase although they aren't saved online
+export function unsentLostByLock(storage) {
+  const cleared = clearedByLock(storage);
+  return [...unsentNotes(storage).filter(cleared), ...listSpare(storage).filter(t => t.note && cleared(t.name)).map(t => t.name)];
+}
+
 export function clearPrivateData(storage) {
   storage.setItem(LOCKED, '1');   // first, so other tabs stop saving
   PRIVATE.forEach(k => storage.removeItem(k));
@@ -32,13 +49,12 @@ export function clearPrivateData(storage) {
     storage.removeItem('note:' + n.slug); storage.removeItem('note-discarded:' + n.slug); storage.removeItem('note-unsent:' + n.slug);
     sessionStorage.removeItem('pw:' + n.slug);
   }
-  // Every note from before random addresses is private, whether or not this browser's list says so.
-  // A short random link could also be an old note's name, so those are kept only if listed as public.
-  const open = new Set(listNotes(storage).filter(n => !n.private && /^(?=.*\d)(?=.*[a-z])[a-z0-9]{8}$/.test(n.slug)).map(n => n.slug));
+  const cleared = clearedByLock(storage);
   for (const k of Object.keys(storage)) {
     const m = /^note(?:-discarded|-unsent)?:(.*)$/.exec(k);
-    if (m && !/^[0-9a-f]{32}$/.test(m[1]) && !open.has(m[1])) storage.removeItem(k);
+    if (m && cleared(m[1])) storage.removeItem(k);
   }
+  clearSpare(storage, cleared);
   hidePrivateTitles(storage);
 }
 
@@ -71,14 +87,20 @@ function overlay(id, html) {
   return el;
 }
 
+const WORDS = {
+  daybook: { name: 'Day<span>book</span>', text: 'Enter the password to open tasks and journal.', link: 'Go to Notepad', href: () => '/n' },
+  notepad: { name: 'Note<span>pad</span>', text: 'Enter the password to open private notes.', link: 'Back to My notes', href: homePath }
+};
+
 // Hides rather than removes the page, so half-written text is still there after unlocking
-export function showLockScreen({ onUnlock = () => location.reload() } = {}) {
+export function showLockScreen({ onUnlock = () => location.reload(), site = 'daybook' } = {}) {
+  const words = WORDS[site];
   if (document.getElementById('lock-screen')) return;
   const hidden = [...document.body.children].filter(el => !el.hidden).map(el => [el, el.style.display]);
   hidden.forEach(([el]) => { el.hidden = true; el.style.setProperty('display', 'none', 'important'); });
-  const el = overlay('lock-screen', `<form class="lock-box"><h1>Day<span>book</span></h1><p>Enter the password to open tasks and journal.</p>
+  const el = overlay('lock-screen', `<form class="lock-box"><h1>${words.name}</h1><p>${words.text}</p>
     <input type="password" autocomplete="current-password" aria-label="Password" required>
-    <button class="main">Unlock</button><div role="alert"></div><a href="/n">Go to Notes</a></form>`);
+    <button class="main">Unlock</button><div role="alert"></div><a href="${words.href()}">${words.link}</a></form>`);
   const input = el.querySelector('input'), button = el.querySelector('button'), alert = el.querySelector('[role=alert]');
   input.focus();
   el.querySelector('form').addEventListener('submit', async e => {
@@ -129,7 +151,7 @@ function askDiscard(message) {
 
 export async function lockNow({ flush, pending, unsaved = () => false, notify, reload = () => location.reload() }) {
   if (unsaved() || await unsavedElsewhere()) {
-    if (!(await askDiscard('You have text that isn’t saved yet, here or in another Daybook tab. Locking now will lose it.'))) return false;
+    if (!(await askDiscard('You have text that isn’t saved yet, here or in another tab. Locking now will lose it.'))) return false;
   }
   let timer;
   await Promise.race([flush(), new Promise(r => { timer = setTimeout(r, 10000); })]);

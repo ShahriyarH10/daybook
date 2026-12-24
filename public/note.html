@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>Doc · Daybook</title>
+<title>Note · Notepad</title>
 <link rel="icon" href="/favicon.ico">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -208,13 +208,13 @@ body.readonly .toolbar,body.readonly #b-share,body.readonly #b-new,body.readonly
 </style>
 </head>
 <body>
-<div class="loading" id="loading">Day<span>book</span></div>
+<div class="loading" id="loading">Note<span>pad</span></div>
 
 <header class="top">
-  <a class="brand" href="/n">Day<span>book</span></a>
+  <a class="brand" id="brand" href="/n">Note<span>pad</span></a>
   <div class="titles">
     <div class="path"><span id="doc-title">New note</span></div>
-    <label class="addr" id="addr">/n/<input id="slug" spellcheck="false" autocomplete="off" autocapitalize="none" maxlength="64" aria-label="Note address" title="Click to rename this note's link"></label>
+    <label class="addr" id="addr"><span id="addr-pre">/n/</span><input id="slug" spellcheck="false" autocomplete="off" autocapitalize="none" maxlength="64" aria-label="Note address" title="Click to rename this note's link"></label>
   </div>
   <span class="status" id="status"></span>
   <div class="grow"></div>

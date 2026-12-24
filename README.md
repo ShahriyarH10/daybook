@@ -1,6 +1,11 @@
-# Daybook
+# Daybook and Notepad
 
-A private task organizer and journal, plus notes you can share with friends — with a Postgres
+Two sites from one project:
+
+- **Daybook** (`daybook.shahriyar.site`): a private task organizer and journal.
+- **Notepad** (`notepad.shahriyar.site/<name>`): notes you can share with friends.
+
+Both use a Postgres
 database on [Neon](https://neon.tech) and serverless API functions on
 [Vercel](https://vercel.com).
 
@@ -9,14 +14,16 @@ database on [Neon](https://neon.tech) and serverless API functions on
 - **Tasks, journal and notes from before random addresses** open only with the owner's password.
 - **New notes** need no sign-in. The address is the key: anyone who has or guesses the edit link
   can read, change or delete the note, unless it has a password. A note gets a random 8-character
-  address, or a name its writer chooses (`/n/party-plan`) — chosen names are easy to guess.
+  address, or a name its writer chooses (`/party-plan`) — chosen names are easy to guess.
+- **Each site has its own lock.** The password is the same, but unlocking or locking one leaves the other
+  as it was. Changing the password signs out both everywhere. Tasks and journal don't exist on notepad.
 - **View-only links** (`/s/<id>`) show a note without allowing edits. They work even when the
   note has a password.
 - **Deleting** keeps a note for 30 days: restore it from "Recently deleted" on My notes, in the browser
   that deleted it. After that it is wiped, and a random link is never handed out again.
 - **Passwords**: the first password on a note can only be set by the browser that made it (it holds a
   key the server stores only as a hash), or by you when unlocked. Notes made before this have no key.
-- No page or API lists notes. "My notes" (`/n`) is a list kept in each person's browser, so
+- No page or API lists notes. "My notes" (notepad's home page) is a list kept in each person's browser, so
   clearing the browser loses it. A lost link can't be recovered by the person who lost it.
 - Whoever runs the database can read everything in it.
 
@@ -27,12 +34,13 @@ api/            serverless functions (files starting with _ are shared helpers)
   owner.js        unlock, lock, status
   tasks*, journal*  owner only
   notes*, shared*   notes by edit address, and view-only notes
-public/         pages: index.html and classic.html (tasks), notes.html (My notes), note.html (editor)
+public/         pages: planner.html and classic.html (tasks), notes.html (My notes), note.html (editor),
+                move.html (hands a browser's notes from daybook to notepad)
 src/editor.js   editor source, bundled to public/vendor/editor.js
 src/            sources of public/vendor (`npm run build:editor`, `npm run build:three`)
-scripts/        hash-password.mjs, dev.mjs
+scripts/        hash-password.mjs, dev.mjs, routes.mjs (reads vercel.json as Vercel does)
 schema.sql      database tables; safe to run again
-vercel.json     addresses and security headers
+vercel.json     addresses of both sites and security headers
 ```
 
 ## 1. Create the Neon database
@@ -90,6 +98,21 @@ vercel env add OWNER_PASSWORD_HASH
 vercel --prod
 ```
 
+### The two addresses
+
+Both domains belong to the same Vercel project. To add notepad, open **Settings → Domains**, add
+`notepad.shahriyar.site`, and create the DNS record Vercel shows. The host names are written in
+`vercel.json`; change them there if you use other domains.
+
+Notes used to live at `daybook.shahriyar.site/n/<name>`. Moving them takes two deploys, in this order:
+
+1. Deploy with `MOVE_ON = false` in `public/lib/sites.js`. Notes keep working on daybook. Add the
+   domain and check that `https://notepad.shahriyar.site/` opens My notes.
+2. Apply the switch and deploy again:
+   `git apply docs/superpowers/plans/2026-12-25-split-notepad-switch.patch`. Old edit and view-only links now
+   go to notepad, and each browser's list, Recently deleted and unsaved text move over the first time it
+   opens notepad's home page or an old link. Old links look again later, for text left in an old daybook tab.
+
 ## 4. Local development
 
 ```bash
@@ -98,7 +121,7 @@ npm run dev:local
 npm test
 ```
 
-`dev:local` serves the whole site at `http://localhost:5178` with a throwaway in-memory
+`dev:local` serves both sites, at `http://daybook.localhost:5178` and `http://notepad.localhost:5178`, with a throwaway in-memory
 database, and prints a test password. It never reads `.env`, and neither do the tests, so
 neither can touch real data.
 
@@ -113,10 +136,13 @@ needed.
 
 ## Documents
 
-Open `/n` for My notes and `/new` for a new note. A new note gets a short random address like
+Open `notepad.shahriyar.site` for My notes and `/new` for a new note. A new note gets a short random address like
 `a7k39x2m` as soon as it opens, and saves automatically. The address is the note's title. To rename it, click
 it in the top bar, type a name and press Enter; every earlier link keeps opening the note. You
-can also choose the name up front, or open `/n/<name>` and click **Start a note here**.
+can also choose the name up front, or open `/<name>` and click **Start a note here**.
+
+Names the sites use themselves (`new`, `api`, `s` and a few more, listed in `public/lib/note-name.js`)
+can't be chosen. An older note with such a name stays at `/n/<name>`.
 
 - **Formatting**: text styles (title, headings), fonts, font size, bold, italic, underline,
   strikethrough, text color, highlight, superscript and subscript, alignment, clear formatting

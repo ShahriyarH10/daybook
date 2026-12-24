@@ -4,6 +4,11 @@ export function keepCopy(storage, slug, content, baseUpdated) {
   try { storage.setItem('note:' + slug, content); storage.setItem('note-unsent:' + slug, String(baseUpdated || 0)); return true; }
   catch { return false; }
 }
+// Notes with text here that the server doesn't have. An empty one based on nothing was left by older versions.
+export const unsentNotes = storage => Object.keys(storage).filter(k => k.startsWith('note-unsent:')).map(k => k.slice(12)).filter(slug => {
+  const content = storage.getItem('note:' + slug);
+  return content !== null && !(storage.getItem('note-unsent:' + slug) === '0' && !content);
+});
 export const markSent = (storage, slug) => storage.removeItem('note-unsent:' + slug);
 
 // Takes a renamed note's copy and key with it. Unsent text already at the new address is newer than a sent copy.

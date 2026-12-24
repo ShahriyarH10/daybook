@@ -17,7 +17,7 @@ const CIRC=2*Math.PI*37;
 function lsLoad(){try{return JSON.parse(localStorage.getItem(LS_KEY)||'[]');}catch{return[];}}
 function lsSave(){if(localStorage.getItem('daybook_locked')==='1')return;try{localStorage.setItem(LS_KEY,JSON.stringify(tasks));}catch{}}
 
-/* ── API calls: persistent outbox (shared with index.html), retried on failure ── */
+/* ── API calls: persistent outbox (shared with planner.js), retried on failure ── */
 const lockLib=import('/lib/lock.js');
 const outboxLib=import('/lib/outbox.js').then(m=>m.makeOutbox(localStorage));
 let flushing=null;

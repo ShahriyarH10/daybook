@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>My notes · Daybook</title>
+<title>My notes · Notepad</title>
 <link rel="icon" href="/favicon.ico">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -14,8 +14,8 @@
 *{box-sizing:border-box;margin:0;padding:0}
 body{min-height:100vh;background:var(--bg);color:var(--ink);font:15px/1.6 Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
 [hidden]{display:none!important}
-.top{display:flex;align-items:center;justify-content:space-between;padding:8px 16px;border-bottom:1px solid var(--line)}
-.brand{font-family:Fraunces,serif;font-size:20px;font-weight:500;text-decoration:none;color:var(--ink)}.brand span{color:var(--accent)}
+.top{display:flex;align-items:center;gap:8px;padding:8px 16px;border-bottom:1px solid var(--line)}
+.brand{margin-right:auto;font-family:Fraunces,serif;font-size:20px;font-weight:500;text-decoration:none;color:var(--ink)}.brand span{color:var(--accent)}
 .btn{display:inline-flex;align-items:center;border:1px solid var(--line);background:rgba(255,255,255,.04);cursor:pointer;border-radius:10px;padding:8px 12px;font:500 13px Inter,system-ui,sans-serif;color:var(--ink);text-decoration:none;white-space:nowrap}
 .btn:hover{background:rgba(255,255,255,.09)}
 .btn-accent{background:var(--accent);border-color:var(--accent);color:#1a0f08}.btn-accent:hover{background:#F08350}
@@ -40,7 +40,9 @@ li a:hover{text-decoration:underline;text-underline-offset:4px}
 </head>
 <body>
 <header class="top">
-  <a class="brand" href="/n">Day<span>book</span></a>
+  <a class="brand" id="brand" href="/n">Note<span>pad</span></a>
+  <button class="btn" id="b-lock" hidden>Lock</button>
+  <button class="btn" id="b-unlock" hidden>Unlock private notes</button>
   <a class="btn btn-accent" href="/new">New note</a>
 </header>
 <main>
@@ -48,6 +50,11 @@ li a:hover{text-decoration:underline;text-underline-offset:4px}
   <p>These notes are listed only in this browser. Save the links you want to keep: if you clear your browser, the list is gone.</p>
   <p id="empty" hidden>No notes yet</p>
   <ul id="list"></ul>
+  <section id="spare" hidden>
+    <h2>Unsaved text from Daybook</h2>
+    <p>Notepad already had its own text for these notes, so nothing was replaced. Download what you want to keep.</p>
+    <ul id="spare-list"></ul>
+  </section>
   <section id="trash" hidden>
     <h2>Recently deleted</h2>
     <p>Deleted notes stay here for 30 days, then they are gone for good. Their links don't work until you restore them.</p>

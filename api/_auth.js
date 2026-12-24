@@ -45,7 +45,9 @@ export async function isOwner(req) {
   return tokenValid(req, await ownerState());
 }
 
+// Tasks and journal live on daybook only; notepad answers as if they weren't there
 export async function requireOwner(req, res) {
+  if (/^notepad\./i.test(req.headers.host || '')) { res.status(404).json({ error: 'Not found' }); return false; }
   let ok;
   try { ok = await isOwner(req); } catch (err) {
     console.error(err);
