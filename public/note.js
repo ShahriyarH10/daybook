@@ -582,6 +582,7 @@ async function save(extra = {}) {
     else if (e.locked) { halted = 'Locked. Reload to unlock'; setStatus(halted, true); }
     else if (e.status === 403) setStatus(e.message, true);
     else if (e.status === 413) setStatus('Too large to save. Remove some images', true);
+    else if (e.data && e.data.full) { setStatus('Daily storage limit reached. ' + (kept ? 'Kept in this browser' : 'Not saved: download a copy'), true); retry = 15 * 60000; }
     else if (e.status === 429) { setStatus('Too many tries. Wait a few minutes', true); retry = 60000; }
     else { setStatus(kept ? 'Offline. Kept in this browser' : 'Offline. Not saved yet', true); retry = 5000; }
   } finally {

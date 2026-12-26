@@ -1,6 +1,6 @@
 import { sql } from './_db.js';
-import { sameOrigin } from './_auth.js';
-import { take, NEW_NOTE } from './_limits.js';
+import { isOwner, sameOrigin } from './_auth.js';
+import { take, takeStorage, storageFull, NEW_NOTE } from './_limits.js';
 import { isReserved } from '../public/lib/note-name.js';
 import { SLUG_RE, MAX_LEN, hashKey, newKey, newShareId, newSlug, noNamesYet, purgeDeleted, rowToNote } from './_notes.js';
 
@@ -56,6 +56,7 @@ export default async function handler(req, res) {
   }
   try {
     if (!(await take(req, ...NEW_NOTE))) return res.status(429).json({ error: 'Too many new notes' });
+    if (!(await isOwner(req)) && !(await takeStorage(req, Buffer.byteLength(content)))) return storageFull(res);
     purgeDeleted().catch(err => console.error(err));   // housekeeping must never stop a note being made
     const key = newKey();
     let row;

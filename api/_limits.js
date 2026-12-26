@@ -4,8 +4,11 @@ import { sql } from './_db.js';
 
 export const WRONG_PW = ['password', 10, 15 * 60_000];
 export const NEW_NOTE = ['create', 30, 60 * 60_000];
+// Pages save 0.8 seconds after typing stops. A short window, so nobody is held up for long
+export const SAVE = ['save', 300, 10 * 60_000];
 export const RENAME = ['rename', 30, 60 * 60_000];
-const KEEP = 23 * 60 * 60_000;
+// What one visitor's notes and their history may add to the database in a day (UTC), in bytes
+const DAY = 24 * 60 * 60_000, STORAGE = 50_000_000;
 
 // One IPv6 customer gets at least a /64, so count the whole network, not each address in it
 function network(ip) {
@@ -21,9 +24,11 @@ function visitor(req) {
 }
 const windowStart = ms => Math.floor(Date.now() / ms) * ms;
 
+const forgetOld = () => sql`DELETE FROM rate_limits WHERE window_start <= ${Date.now() - DAY}`;
+
 // Counts one attempt; false when the visitor is over the limit
 export async function take(req, kind, limit, windowMs) {
-  await sql`DELETE FROM rate_limits WHERE window_start < ${Date.now() - KEEP}`;
+  await forgetOld();
   const [row] = await sql`
     INSERT INTO rate_limits (visitor, kind, window_start, hits)
     VALUES (${visitor(req)}, ${kind}, ${windowStart(windowMs)}, 1)
@@ -31,6 +36,21 @@ export async function take(req, kind, limit, windowMs) {
     RETURNING hits`;
   return row.hits <= limit;
 }
+
+// Counts bytes about to be stored; false, counting nothing, when they don't fit in today's allowance
+export async function takeStorage(req, bytes) {
+  if (bytes <= 0) return true;
+  if (bytes > STORAGE) return false;
+  await forgetOld();
+  const [row] = await sql`
+    INSERT INTO rate_limits (visitor, kind, window_start, hits)
+    VALUES (${visitor(req)}, 'storage', ${windowStart(DAY)}, ${bytes})
+    ON CONFLICT (visitor, kind, window_start) DO UPDATE SET hits = rate_limits.hits + EXCLUDED.hits
+      WHERE rate_limits.hits + EXCLUDED.hits <= ${STORAGE}
+    RETURNING hits`;
+  return !!row;
+}
+export const storageFull = res => res.status(429).json({ error: 'Daily storage limit reached', full: true });
 
 // Gives an attempt back, e.g. after a correct password
 export async function refund(req, kind, windowMs) {

@@ -23,6 +23,8 @@ database on [Neon](https://neon.tech) and serverless API functions on
   that deleted it. After that it is wiped, and a random link is never handed out again.
 - **Passwords**: the first password on a note can only be set by the browser that made it (it holds a
   key the server stores only as a hash), or by you when unlocked. Notes made before this have no key.
+- **Limits** for each visitor (by network): 30 new notes an hour, 300 saves in 10 minutes, and 50 MB a day of
+  new text, images and history. You have no storage limit while unlocked. The numbers are in `api/_limits.js`.
 - No page or API lists notes. "My notes" (notepad's home page) is a list kept in each person's browser, so
   clearing the browser loses it. A lost link can't be recovered by the person who lost it.
 - Whoever runs the database can read everything in it.

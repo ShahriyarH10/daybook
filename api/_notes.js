@@ -40,16 +40,19 @@ export async function findNote(address) {
   }
 }
 
-// Gives the note a new current name. No row back means the name belongs to another note.
-export async function renameNote(slug, name) {
+// Gives the note a new current name, if its password is still the one that was checked.
+// No row back means the name belongs to another note, or the password changed.
+export async function renameNote(slug, name, checkedHash) {
   const [row] = await sql`
     WITH claim AS (
       INSERT INTO note_names (name, slug)
       SELECT ${name}::text, ${slug}::text
       WHERE NOT EXISTS (SELECT 1 FROM notes WHERE slug = ${name} AND slug <> ${slug})
+        AND EXISTS (SELECT 1 FROM notes WHERE slug = ${slug} AND password_hash IS NOT DISTINCT FROM ${checkedHash}::text)
       ON CONFLICT (name) DO UPDATE SET slug = note_names.slug WHERE note_names.slug = EXCLUDED.slug
       RETURNING name)
-    UPDATE notes SET name = claim.name FROM claim WHERE notes.slug = ${slug}
+    UPDATE notes SET name = claim.name FROM claim
+    WHERE notes.slug = ${slug} AND notes.password_hash IS NOT DISTINCT FROM ${checkedHash}::text
     RETURNING notes.*`;
   return row;
 }
@@ -59,6 +62,19 @@ export const SLUG_RE = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 export const MAX_LEN = 4_000_000;
 // Anyone can make a note, so its history may not fill the database
 export const MAX_HISTORY = 20_000_000;
+
+// How many bytes a save adds to the database. With a snapshot the old text moves to the history,
+// which then drops its oldest versions: the same rule as the DELETE after a snapshot.
+export async function savedGrowth({ slug, content }, text, snapshot) {
+  const grows = Buffer.byteLength(text) - Buffer.byteLength(content);
+  if (!snapshot) return grows;
+  const [{ dropped }] = await sql`
+    SELECT COALESCE(sum(octet_length(content)), 0) AS dropped FROM (
+      SELECT content, row_number() OVER w AS n, sum(length(content)) OVER w AS total
+      FROM note_versions WHERE slug = ${slug} WINDOW w AS (ORDER BY created_at DESC, id DESC)
+    ) v WHERE n + 1 > 50 OR total + ${[...content].length}::int > ${MAX_HISTORY}`;
+  return grows + Buffer.byteLength(content) - Number(dropped);
+}
 
 export function hashPassword(pw) {
   const salt = randomBytes(16).toString('hex');

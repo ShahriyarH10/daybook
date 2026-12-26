@@ -1,7 +1,7 @@
 import { sql } from '../_db.js';
 import { isOwner, sameOrigin } from '../_auth.js';
-import { take, refund, WRONG_PW, RENAME } from '../_limits.js';
-import { SLUG_RE, MAX_LEN, MAX_HISTORY, TRASH_MS, hashPassword, checkPassword, findNote, keyOk, renameNote, rowToNote } from '../_notes.js';
+import { take, takeStorage, storageFull, refund, WRONG_PW, RENAME, SAVE } from '../_limits.js';
+import { SLUG_RE, MAX_LEN, MAX_HISTORY, TRASH_MS, hashPassword, checkPassword, findNote, keyOk, renameNote, rowToNote, savedGrowth } from '../_notes.js';
 import { cleanName, isReserved } from '../../public/lib/note-name.js';
 
 // True when the request may open the note; otherwise the refusal has been sent.
@@ -17,6 +17,9 @@ async function passwordOk(req, res, row) {
   res.status(401).json({ error: 'Password required', locked: true });
   return false;
 }
+
+// The password was set, changed or removed after this request passed the check. Trying again asks for the new one.
+const passwordChanged = res => res.status(409).json({ error: 'The password was just changed. Try again' });
 
 export default async function handler(req, res) {
   const address = String(req.query.slug || '').toLowerCase();
@@ -67,8 +70,12 @@ export default async function handler(req, res) {
       if (!SLUG_RE.test(name) || cleanName(name) !== name) return res.status(400).json({ error: 'Invalid note name' });
       if (!(await take(req, ...RENAME))) return res.status(429).json({ error: 'Too many renames' });
       let renamed;
-      try { renamed = await renameNote(slug, name); } catch (err) { if (err?.code !== '23505') throw err; }
-      if (!renamed) return res.status(409).json({ error: 'That name is taken', taken: true });
+      try { renamed = await renameNote(slug, name, row.password_hash); } catch (err) { if (err?.code !== '23505') throw err; }
+      if (!renamed) {
+        const [now] = await sql`SELECT password_hash FROM notes WHERE slug = ${slug}`;
+        if (now && now.password_hash !== row.password_hash) return passwordChanged(res);
+        return res.status(409).json({ error: 'That name is taken', taken: true });
+      }
       return res.status(200).json(rowToNote(renamed));
     }
 
@@ -88,31 +95,41 @@ export default async function handler(req, res) {
         return res.status(403).json({ error: 'Only the person who made this note can set its password' });
       }
 
+      if (!(await take(req, ...SAVE))) return res.status(429).json({ error: 'Too many saves' });
+
       // newPassword: undefined = keep, '' = remove, string = set
       let hash = row.password_hash;
       if (typeof newPassword === 'string') hash = newPassword ? hashPassword(newPassword) : null;
 
       const now = Date.now();
       // Snapshot the previous content before overwriting, at most once per 5 minutes
+      let keepOld = false;
       if (row.content && row.content !== text) {
         const [last] = await sql`SELECT created_at FROM note_versions WHERE slug = ${slug} ORDER BY created_at DESC LIMIT 1`;
-        if (snapshot || !last || now - Number(last.created_at) > 5 * 60_000) {
-          await sql`INSERT INTO note_versions (slug, content, created_at) VALUES (${slug}, ${row.content}, ${now})`;
-          await sql`DELETE FROM note_versions WHERE slug = ${slug} AND id NOT IN (
-            SELECT id FROM (
-              SELECT id, row_number() OVER w AS n, sum(length(content)) OVER w AS total
-              FROM note_versions WHERE slug = ${slug} WINDOW w AS (ORDER BY created_at DESC, id DESC)
-            ) v WHERE n <= 50 AND total <= ${MAX_HISTORY})`;
-        }
+        keepOld = !!snapshot || !last || now - Number(last.created_at) > 5 * 60_000;
+      }
+      if (!owner && !(await takeStorage(req, await savedGrowth(row, text, keepOld)))) return storageFull(res);
+      if (keepOld) {
+        await sql`INSERT INTO note_versions (slug, content, created_at) VALUES (${slug}, ${row.content}, ${now})`;
+        await sql`DELETE FROM note_versions WHERE slug = ${slug} AND id NOT IN (
+          SELECT id FROM (
+            SELECT id, row_number() OVER w AS n, sum(length(content)) OVER w AS total
+            FROM note_versions WHERE slug = ${slug} WINDOW w AS (ORDER BY created_at DESC, id DESC)
+          ) v WHERE n <= 50 AND total <= ${MAX_HISTORY})`;
       }
       const [saved] = await sql`
         UPDATE notes SET content = ${text}, password_hash = ${hash}, updated_at = ${now}
-        WHERE slug = ${slug} RETURNING *`;
-      if (!saved) return res.status(404).json({ error: 'Not found' }); // deleted meanwhile
+        WHERE slug = ${slug} AND password_hash IS NOT DISTINCT FROM ${row.password_hash}::text
+        RETURNING *`;
+      if (!saved) return passwordChanged(res);   // or the note is gone, which trying again will show
       return res.status(200).json(rowToNote(saved));
     }
 
-    await sql`UPDATE notes SET deleted_at = ${Date.now()} WHERE slug = ${slug}`;
+    const [gone] = await sql`
+      UPDATE notes SET deleted_at = ${Date.now()}
+      WHERE slug = ${slug} AND password_hash IS NOT DISTINCT FROM ${row.password_hash}::text
+      RETURNING slug`;
+    if (!gone) return passwordChanged(res);
     return res.status(204).end();
   } catch (err) {
     console.error(err);
