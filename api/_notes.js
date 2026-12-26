@@ -64,7 +64,7 @@ export const MAX_LEN = 4_000_000;
 export const MAX_HISTORY = 20_000_000;
 
 // How many bytes a save adds to the database. With a snapshot the old text moves to the history,
-// which then drops its oldest versions: the same rule as the DELETE after a snapshot.
+// which then drops its oldest versions: the same rule as in saveNote.
 export async function savedGrowth({ slug, content }, text, snapshot) {
   const grows = Buffer.byteLength(text) - Buffer.byteLength(content);
   if (!snapshot) return grows;
@@ -74,6 +74,37 @@ export async function savedGrowth({ slug, content }, text, snapshot) {
       FROM note_versions WHERE slug = ${slug} WINDOW w AS (ORDER BY created_at DESC, id DESC)
     ) v WHERE n + 1 > 50 OR total + ${[...content].length}::int > ${MAX_HISTORY}`;
   return grows + Buffer.byteLength(content) - Number(dropped);
+}
+
+// Saves only over the version that was read, with the password that was checked; no row back means one of
+// them changed. One statement, so a save that fails can't leave its snapshot behind uncounted.
+export async function saveNote({ slug, content, password_hash, updated_at }, { text, hash, now, snapshot }) {
+  const [row] = await sql`
+    WITH saved AS (
+      UPDATE notes SET content = ${text}, password_hash = ${hash}, updated_at = ${now}
+      WHERE slug = ${slug} AND updated_at = ${Number(updated_at)} AND password_hash IS NOT DISTINCT FROM ${password_hash}::text
+      RETURNING *),
+    trimmed AS (
+      DELETE FROM note_versions WHERE ${snapshot}::boolean AND EXISTS (SELECT 1 FROM saved) AND id IN (
+        SELECT id FROM (
+          SELECT id, row_number() OVER w AS n, sum(length(content)) OVER w AS total
+          FROM note_versions WHERE slug = ${slug} WINDOW w AS (ORDER BY created_at DESC, id DESC)
+        ) v WHERE n + 1 > 50 OR total + ${[...content].length}::int > ${MAX_HISTORY})),
+    kept AS (
+      INSERT INTO note_versions (slug, content, created_at)
+      SELECT slug, ${content}::text, ${now}::bigint FROM saved WHERE ${snapshot}::boolean)
+    SELECT * FROM saved`;
+  return row;
+}
+
+// Gives the note a new view-only link, if its password is still the one that was checked.
+// Counts as a change, so other open tabs pick up the new link.
+export async function resetShare({ slug, password_hash }) {
+  const [row] = await sql`
+    UPDATE notes SET share_id = ${newShareId()}, updated_at = GREATEST(${Date.now()}::bigint, updated_at + 1)
+    WHERE slug = ${slug} AND password_hash IS NOT DISTINCT FROM ${password_hash}::text
+    RETURNING *`;
+  return row;
 }
 
 export function hashPassword(pw) {

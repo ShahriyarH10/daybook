@@ -1,7 +1,7 @@
 import { sql } from '../_db.js';
 import { isOwner, sameOrigin } from '../_auth.js';
 import { take, takeStorage, storageFull, refund, WRONG_PW, RENAME, SAVE } from '../_limits.js';
-import { SLUG_RE, MAX_LEN, MAX_HISTORY, TRASH_MS, hashPassword, checkPassword, findNote, keyOk, renameNote, rowToNote, savedGrowth } from '../_notes.js';
+import { SLUG_RE, MAX_LEN, TRASH_MS, hashPassword, checkPassword, findNote, keyOk, renameNote, resetShare, rowToNote, savedGrowth, saveNote } from '../_notes.js';
 import { cleanName, isReserved } from '../../public/lib/note-name.js';
 
 // True when the request may open the note; otherwise the refusal has been sent.
@@ -79,6 +79,12 @@ export default async function handler(req, res) {
       return res.status(200).json(rowToNote(renamed));
     }
 
+    if (req.method === 'PUT' && req.body?.resetShare === true) {
+      if (!(await take(req, ...SAVE))) return res.status(429).json({ error: 'Too many saves' });
+      const reset = await resetShare(row);
+      return reset ? res.status(200).json(rowToNote(reset)) : passwordChanged(res);
+    }
+
     if (req.method === 'PUT') {
       const { content, newPassword, baseUpdated, force, snapshot } = req.body || {};
       // Someone else saved since this client last loaded: let the client decide
@@ -101,7 +107,7 @@ export default async function handler(req, res) {
       let hash = row.password_hash;
       if (typeof newPassword === 'string') hash = newPassword ? hashPassword(newPassword) : null;
 
-      const now = Date.now();
+      const now = Math.max(Date.now(), Number(row.updated_at) + 1);   // always new, so it tells versions apart
       // Snapshot the previous content before overwriting, at most once per 5 minutes
       let keepOld = false;
       if (row.content && row.content !== text) {
@@ -109,19 +115,12 @@ export default async function handler(req, res) {
         keepOld = !!snapshot || !last || now - Number(last.created_at) > 5 * 60_000;
       }
       if (!owner && !(await takeStorage(req, await savedGrowth(row, text, keepOld)))) return storageFull(res);
-      if (keepOld) {
-        await sql`INSERT INTO note_versions (slug, content, created_at) VALUES (${slug}, ${row.content}, ${now})`;
-        await sql`DELETE FROM note_versions WHERE slug = ${slug} AND id NOT IN (
-          SELECT id FROM (
-            SELECT id, row_number() OVER w AS n, sum(length(content)) OVER w AS total
-            FROM note_versions WHERE slug = ${slug} WINDOW w AS (ORDER BY created_at DESC, id DESC)
-          ) v WHERE n <= 50 AND total <= ${MAX_HISTORY})`;
+      const saved = await saveNote(row, { text, hash, now, snapshot: keepOld });
+      if (!saved) {
+        const [fresh] = await sql`SELECT * FROM notes WHERE slug = ${slug}`;
+        if (!fresh || fresh.password_hash !== row.password_hash) return passwordChanged(res);   // or the note is gone, which trying again will show
+        return res.status(409).json({ error: 'Note changed elsewhere', conflict: true, note: rowToNote(fresh) });
       }
-      const [saved] = await sql`
-        UPDATE notes SET content = ${text}, password_hash = ${hash}, updated_at = ${now}
-        WHERE slug = ${slug} AND password_hash IS NOT DISTINCT FROM ${row.password_hash}::text
-        RETURNING *`;
-      if (!saved) return passwordChanged(res);   // or the note is gone, which trying again will show
       return res.status(200).json(rowToNote(saved));
     }
 

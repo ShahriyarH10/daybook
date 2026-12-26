@@ -90,7 +90,7 @@ function renderRecent() {
   link(homePath(), 'All notes');
 }
 // Sharing, password, history and delete need a note that exists
-function showActions() { ['b-share', 'm-share', 'm-link', 'm-pw', 'm-hist', 'm-del'].forEach(id => $(id).hidden = readOnly || !slug); }
+function showActions() { ['b-share', 'm-share', 'm-reset', 'm-link', 'm-pw', 'm-hist', 'm-del'].forEach(id => $(id).hidden = readOnly || !slug); }
 
 // ── API ──
 // Only the browser that made a note holds its key, and only the key sets the note's first password
@@ -332,6 +332,26 @@ async function shareLink() {
   else toast('Write something first, then share');
 }
 $('b-share').onclick = shareLink; $('m-share').onclick = shareLink;
+$('m-reset').onclick = async () => {
+  const ok = await ask({ title: 'Reset the read-only link?', type: 'none', ok: 'Reset link',
+    text: 'The current read-only link stops working for everyone, and Share copies a new one. ' + (note && note.hasPassword
+      ? 'Anyone with the edit link and password can still get the new one' : 'Anyone with the edit link can still get the new one, unless you set a password first') });
+  if (ok === null) return;
+  if (viewing) return toast('Go back to the current version first');
+  if (!note || halted) return toast(halted || 'This note hasn’t loaded yet');
+  if ((saveTimer || saving || html() !== lastSaved) && !(await saveNow())) return toast('Not saved yet. Try again in a moment');
+  while (saving) await new Promise(r => setTimeout(r, 50));
+  saving = true;   // a save answered after the reset would put the old link back
+  try {
+    const { shareId, updated } = await api('PUT', { resetShare: true });
+    note = { ...note, shareId, updated }; remember(); toast('Read-only link reset. Use Share to copy the new one');
+  } catch (e) {
+    toast(e.status === 429 ? 'Too many tries. Wait a few minutes' : 'Could not reset the link. Try again');
+  } finally {
+    saving = false;
+    if (dirty || html() !== lastSaved) save();
+  }
+};
 $('m-link').onclick = () => copy(location.origin + notePath(slug), 'Edit link copied');
 $('b-new').onclick = () => location.href = '/new';
 

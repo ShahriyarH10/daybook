@@ -74,3 +74,19 @@ test('the note page says why it stopped saving', () => {
   assert.ok(full > 0 && full < tries, 'checked before the general 429 message');
   assert.match(src, /Daily storage limit reached/);
 });
+
+test('a save that fails leaves nothing behind in the history', async () => {
+  const { body: { slug } } = await make('x'.repeat(3_900_000));
+  const bad = await save(slug, { content: '\u0000', snapshot: true });   // Postgres refuses this character
+  assert.notEqual(bad.status, 200);
+  assert.equal(await history(slug), 0);
+});
+
+test('of two saves based on the same text, the later one is told and adds nothing', async () => {
+  const { body: { slug } } = await make('first');
+  const both = await Promise.all(['one', 'two'].map(content => save(slug, { content, snapshot: true, force: true })));
+  assert.deepEqual(both.map(r => r.status).sort(), [200, 409]);
+  const won = both.find(r => r.status === 200).body, lost = both.find(r => r.status === 409).body;
+  assert.equal(lost.note.content, won.content);   // the page saves its text again, and keeps this one in the history
+  assert.equal(await history(slug), 1);
+});

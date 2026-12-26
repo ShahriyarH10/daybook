@@ -18,7 +18,7 @@ database on [Neon](https://neon.tech) and serverless API functions on
 - **Each site has its own lock.** The password is the same, but unlocking or locking one leaves the other
   as it was. Changing the password signs out both everywhere. Tasks and journal don't exist on notepad.
 - **View-only links** (`/s/<id>`) show a note without allowing edits. They work even when the
-  note has a password.
+  note has a password. "Reset read-only link" in the note's menu stops the old link and makes a new one.
 - **Deleting** keeps a note for 30 days: restore it from "Recently deleted" on My notes, in the browser
   that deleted it. After that it is wiped, and a random link is never handed out again.
 - **Passwords**: the first password on a note can only be set by the browser that made it (it holds a
