@@ -26,7 +26,7 @@ database on [Neon](https://neon.tech) and serverless API functions on
 - **Limits** for each visitor (by network): 30 new notes an hour, 300 saves in 10 minutes, and 50 MB a day of
   new text, images and history. You have no storage limit while unlocked. The numbers are in `api/_limits.js`.
 - No page or API lists notes. "My notes" (notepad's home page) is a list kept in each person's browser, so
-  clearing the browser loses it. A lost link can't be recovered by the person who lost it.
+  clearing the browser loses it. It shows a note's first line only if the note is neither private nor has a password. A lost link can't be recovered by the person who lost it.
 - Whoever runs the database can read everything in it.
 
 ## Project structure

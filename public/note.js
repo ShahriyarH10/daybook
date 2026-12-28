@@ -2,7 +2,7 @@ import '/lib/move-in.js';
 import { createEditor, markdownToHtml } from '/vendor/editor.js';
 import { listNotes, rememberNote, forgetNote, trashNote } from '/lib/my-notes.js';
 import { lockWithOtherTabs, answerUnsaved, showLockScreen } from '/lib/lock.js';
-import { keepCopy, markSent, moveCopy, unsentCopy, passwordHeader } from '/lib/note-copy.js';
+import { keepCopy, markSent, moveCopy, unsentCopy, passwordHeader, refreshCopy } from '/lib/note-copy.js';
 import { cleanName, isReserved, tidyName } from '/lib/note-name.js';
 import { homePath, notePath, noteLabel, parsePath } from '/lib/sites.js';
 
@@ -62,7 +62,8 @@ const dialogOpen = () => $('dlg').classList.contains('open');
 
 // ── this browser's notes ──
 function remember() {
-  rememberNote(localStorage, { slug, title: slug, updated: note.updated, private: note.private });
+  rememberNote(localStorage, { slug, title: slug, updated: note.updated, private: note.private, locked: note.hasPassword });
+  refreshCopy(localStorage, slug, note.content);
   showTitle(); renderRecent();
 }
 // A note's link is its title

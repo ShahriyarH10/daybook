@@ -14,9 +14,11 @@ export function listNotes(storage) {
   }
   return parse(saved).filter(n => n && typeof n.slug === 'string').sort((a, b) => (b.updated || 0) - (a.updated || 0));
 }
-export function rememberNote(storage, { slug, title, updated, private: priv }) {
-  write(storage, [{ slug, title, updated, private: !!priv }, ...listNotes(storage).filter(n => n.slug !== slug)]);
+// locked: whether the note has a password; left out when that isn't known
+export function rememberNote(storage, { slug, title, updated, private: priv, locked }) {
+  write(storage, [{ slug, title, updated, private: !!priv, locked }, ...listNotes(storage).filter(n => n.slug !== slug)]);
 }
+export function setLocked(storage, slug, locked) { write(storage, listNotes(storage).map(n => n.slug === slug ? { ...n, locked } : n)); }
 export function forgetNote(storage, slug) { write(storage, listNotes(storage).filter(n => n.slug !== slug)); }
 export function hidePrivateTitles(storage) {
   write(storage, listNotes(storage).map(n => n.private ? { ...n, title: n.slug } : n));

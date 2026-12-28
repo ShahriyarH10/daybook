@@ -9,6 +9,11 @@ export const unsentNotes = storage => Object.keys(storage).filter(k => k.startsW
   const content = storage.getItem('note:' + slug);
   return content !== null && !(storage.getItem('note-unsent:' + slug) === '0' && !content);
 });
+// Brings a copy kept here up to date with the server, unless it holds text the server doesn't have
+export function refreshCopy(storage, slug, content) {
+  if (storage.getItem('note:' + slug) === null || storage.getItem('note-unsent:' + slug) !== null) return;
+  try { storage.setItem('note:' + slug, content); } catch {}
+}
 export const markSent = (storage, slug) => storage.removeItem('note-unsent:' + slug);
 
 // Takes a renamed note's copy and key with it. Unsent text already at the new address is newer than a sent copy.
