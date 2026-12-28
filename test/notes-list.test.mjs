@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { JSDOM } from 'jsdom';
 import { firstLine, dateGroup, matches, hintFor, checkUnknown } from '../public/lib/note-list.js';
-import { listNotes, rememberNote } from '../public/lib/my-notes.js';
+import { listNotes, rememberNote, setLocked } from '../public/lib/my-notes.js';
 import { keepCopy, refreshCopy } from '../public/lib/note-copy.js';
 
 const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
@@ -126,7 +126,8 @@ async function openPage() {
 const type = (input, value) => { input.value = value; input.dispatchEvent(new window.Event('input')); };
 const names = $ => [...$('list').querySelectorAll('li a')].map(a => a.textContent);
 
-test('searching, and removing with undo', async () => {
+test('searching, and removing with undo', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });   // the undo message goes away by itself
   storage.setItem('moved-in', '{}');
   for (const [slug, text] of [['a7k39x2m', 'Buy cake'], ['party-plan', 'Guests']]) { rememberNote(storage, { slug, title: slug, updated: Date.now(), private: false, locked: false }); storage.setItem('note:' + slug, `<p>${text}</p>`); }
   const $ = await openPage();
@@ -144,6 +145,9 @@ test('searching, and removing with undo', async () => {
   assert.equal(names($).length, 2);
   assert.deepEqual(listNotes(storage).map(n => n.slug).sort(), JSON.parse(before).map(n => n.slug).sort());
   assert.deepEqual(listNotes(storage).map(n => n.locked), [false, false]);
+  $('list').querySelectorAll('.menu button')[1].click();
+  t.mock.timers.tick(7900); assert.equal($('undo').hidden, false);
+  t.mock.timers.tick(200); assert.equal($('undo').hidden, true);
 });
 
 test('an empty list explains itself, and Recently deleted is closed with a count', async () => {
@@ -154,4 +158,20 @@ test('an empty list explains itself, and Recently deleted is closed with a count
   assert.ok($('empty').querySelector('a[href="/new"]'));
   assert.equal($('trash').hidden, false); assert.equal($('trash').open, false);
   assert.match($('trash').querySelector('summary').textContent, /Recently deleted\s*1/);
+});
+
+test('a note made to be slow to read cannot hold up the list', () => {
+  for (const bad of ['<p>x</p>' + '<img'.repeat(60_000), '<p>x</p>' + '<img "'.repeat(60_000), '<p>x</p>' + '<br'.repeat(60_000)]) {
+    const start = performance.now();
+    assert.equal(firstLine(bad), 'x');
+    assert.ok(performance.now() - start < 1000, `${Math.round(performance.now() - start)} ms`);
+  }
+});
+
+test('once the server asks for a password, the list stops showing the first line', () => {
+  rememberNote(storage, { slug: 'a', title: 'a', updated: 1, private: false, locked: false });
+  setLocked(storage, 'a', true);
+  assert.equal(listNotes(storage)[0].locked, true);
+  const src = read('public/note.js'), api = src.slice(src.indexOf('async function api('), src.indexOf('// ── images'));
+  assert.match(api, /if \(data\.locked && slug\) setLocked\(localStorage, slug, true\)/);   // every request goes through here
 });

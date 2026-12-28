@@ -3,13 +3,33 @@ import { listNotes, setLocked } from './my-notes.js';
 
 const tidy = s => s.replace(/\s+/g, ' ').trim();
 
+// The start of a note without its pictures, which are stored inside the text and can be megabytes long.
+// Reads each character once: anyone with the edit link can write a note meant to be slow to search.
+function startOf(html, max = 20_000) {
+  let out = '', at = 0;
+  while (out.length < max) {
+    const img = html.indexOf('<img', at);
+    if (img < 0) { out += html.slice(at, at + max); break; }
+    out += html.slice(at, img);
+    const mark = /["'>]/g; mark.lastIndex = img;
+    for (let m; ;) {   // to the end of the tag, past any > inside quotes
+      if (!(m = mark.exec(html))) return out.slice(0, max);
+      if (m[0] === '>') break;
+      const end = html.indexOf(m[0], mark.lastIndex);
+      if (end < 0) return out.slice(0, max);
+      mark.lastIndex = end + 1;
+    }
+    at = mark.lastIndex;
+  }
+  return out.slice(0, max);
+}
+
 // The first line of text in a note, as plain text
 export function firstLine(content) {
   let html = String(content ?? '');
   const cut = lines => tidy(lines.split('\n').find(l => tidy(l)) || '').slice(0, 140);
   if (!/^\s*</.test(html)) return cut(html.slice(0, 20_000).replace(/^[ \t]*(?:[#>]+|[-*+]|\d+\.)[ \t]+(?:\[[ x]\][ \t]+)?/gim, '').replace(/[*`]/g, ''));
-  // Pictures are stored inside the text and can be megabytes long
-  html = html.replace(/<img(?:"[^"]*"|'[^']*'|[^>"'])*>/gi, '').slice(0, 20_000).replace(/<br[^>]*>/gi, '\n');
+  html = startOf(html).replace(/<br[^>]{0,200}>/gi, '\n');
   const t = document.createElement('template'); t.innerHTML = html;   // inert: nothing in it loads or runs
   for (const el of t.content.querySelectorAll('h1,h2,h3,h4,p,pre')) { const line = cut(el.textContent); if (line) return line; }
   return cut(t.content.textContent);

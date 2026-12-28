@@ -1,6 +1,6 @@
 import '/lib/move-in.js';
 import { createEditor, markdownToHtml } from '/vendor/editor.js';
-import { listNotes, rememberNote, forgetNote, trashNote } from '/lib/my-notes.js';
+import { listNotes, rememberNote, forgetNote, setLocked, trashNote } from '/lib/my-notes.js';
 import { lockWithOtherTabs, answerUnsaved, showLockScreen } from '/lib/lock.js';
 import { keepCopy, markSent, moveCopy, unsentCopy, passwordHeader, refreshCopy } from '/lib/note-copy.js';
 import { cleanName, isReserved, tidyName } from '/lib/note-name.js';
@@ -103,6 +103,7 @@ async function api(method, body, query = '') {
   });
   if (r.status === 204) return null;
   const data = await r.json().catch(() => ({}));
+  if (data.locked && slug) setLocked(localStorage, slug, true);   // My notes stops showing its first line
   if (!r.ok) { const e = new Error(data.error || r.statusText); e.status = r.status; e.locked = data.locked; e.data = data; throw e; }
   return data;
 }
